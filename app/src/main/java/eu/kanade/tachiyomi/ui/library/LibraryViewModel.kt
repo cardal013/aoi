@@ -591,6 +591,16 @@ class LibraryViewModel(
         clearSelection()
     }
 
+    fun moveSelectionTo(status: ReadingStatus) {
+        val updates = selectedManga
+            .filter { it.readingStatus != status }
+            .map { MangaUpdate(id = it.id, readingStatus = status) }
+        viewModelScope.launchNonCancellable {
+            updateManga.awaitAll(updates)
+        }
+        clearSelection()
+    }
+
     /**
      * Remove the selected manga.
      *

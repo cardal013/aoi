@@ -118,6 +118,9 @@ Download the latest APK from the [Releases page](https://github.com/cardal013/ao
 
 ## Changelog
 
+### 0.41.0
+- Library selection: *Move to* on the top bar moves the selected manga to another reading status
+
 ### 0.40.1
 - *Library refresh* widget shows again (it said *Can't show content*)
 

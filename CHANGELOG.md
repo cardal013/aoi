@@ -14,6 +14,10 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 Changes made by Aoi on top of Mihon. The Mihon history follows below, unchanged.
 
+## [Aoi v0.41.0] - 2026-11-30
+### Added
+- Library selection mode: *Move to* button on the top bar (right side) to move the selected manga to *Reading*, *Completed*, *Dropped* or *Plan to Read* in two taps. *Set categories* on the bottom bar stays
+
 ## [Aoi v0.40.1] - 2026-11-28
 ### Fixed
 - *Library refresh* widget showed *Can't show content* instead of the buttons and covers

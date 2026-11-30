@@ -68,6 +68,8 @@ data object WatchTab : Tab {
                     onClickUnselectAll = {},
                     onClickSelectAll = {},
                     onClickInvertSelection = {},
+                    selectionStatus = null,
+                    onClickMoveTo = {},
                     onClickFilter = {},
                     onClickRefresh = {},
                     onClickGlobalUpdate = {},

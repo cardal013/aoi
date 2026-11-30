@@ -124,6 +124,8 @@ data object LibraryTab : Tab {
                     onClickUnselectAll = viewModel::clearSelection,
                     onClickSelectAll = viewModel::selectAll,
                     onClickInvertSelection = viewModel::invertSelection,
+                    selectionStatus = state.selectedManga.map { it.readingStatus }.distinct().singleOrNull(),
+                    onClickMoveTo = viewModel::moveSelectionTo,
                     onClickFilter = viewModel::showSettingsDialog,
                     onClickRefresh = { onClickRefresh(state.activeCategory) },
                     onClickGlobalUpdate = { onClickRefresh(null) },
