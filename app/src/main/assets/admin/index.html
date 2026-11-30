@@ -745,7 +745,7 @@ function go(page){
   if(page==='gits') renderGits();
   if(page==='meals') renderMeals();
   if(page==='fsisep') showFsisep();
-  if(page==='calendario') renderCalendario();
+  if(page==='calendario'){ calDiaAberto = null; renderCalendario(); }
   if(page==='users') renderUsers();
   if(page==='settings') renderSettings();
 }
@@ -778,9 +778,9 @@ const CAL_MAX_ETIQUETAS = 4;
 const CAL_CORES = {
   aula:['#8a93a8','#d7dbe6'], est:['#6d8bff','#a9bbff'], fs:['#e5574a','#ff9f96'], reuniao:['#e5574a','#fff'],
   trab:['#e6a93a','#f5cf85'], plano:['#3fc9a5','#8ce6cf'], prazo:['#d65fb0','#f4b3e0'], opc:['#6d8bff','#a9bbff'],
-  pausa:['#4a4f5e','#8b90a0'],
+  pausa:['#4a4f5e','#8b90a0'], lembrete:['#f1c40f','#ffe58a'],
 };
-const CAL_ETIQUETAS = { aula:'Aula', est:'Mes', opc:'Mes', fs:'FS', reuniao:'Reun', trab:'Trab', plano:'Plano', prazo:'Prazo' };
+const CAL_ETIQUETAS = { lembrete:'Lemb', aula:'Aula', est:'Mes', opc:'Mes', fs:'FS', reuniao:'Reun', trab:'Trab', plano:'Plano', prazo:'Prazo' };
 let calDiaAberto = null, calMesAberto = null; // 'AAAA-MM-DD' e 'AAAA-MM'
 
 const calEl = (tag, cls, text) => {
@@ -796,22 +796,22 @@ function calHoje(){
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
-// { 'AAAA-MM-DD': [blocos] }, a partir das semanas aprovadas. Acordar e deitar não aparecem
+// { 'AAAA-MM-DD': [blocos] }, a partir das semanas aprovadas e dos lembretes soltos (entradas com o
+// início num domingo, por exemplo). Os blocos de entradas diferentes no mesmo dia juntam-se, por hora.
+// Acordar e deitar não aparecem
 function calBlocosPorData(){
   const semanas = store.get('calendario_semanas', null) || {}, porData = {};
   Object.keys(semanas).filter(i => /^\d{4}-\d{2}-\d{2}$/.test(i)).forEach(inicio => {
     const semana = semanas[inicio];
     (semana.ordem_dias || CAL_DIAS).forEach((dia, i) => {
       const blocos = ((semana.dias || {})[dia] || []).filter(b => b[0] !== 'sono');
-      if(blocos.length) porData[calSomaDias(inicio, i)] = blocos.map(([tipo, quando, texto]) => ({ tipo, quando, texto }));
+      if(!blocos.length) return;
+      const data = calSomaDias(inicio, i);
+      porData[data] = (porData[data] || []).concat(blocos.map(([tipo, quando, texto]) => ({ tipo, quando, texto })));
     });
   });
+  Object.values(porData).forEach(blocos => blocos.sort((a, b) => a.quando.localeCompare(b.quando)));
   return porData;
-}
-// Abre em hoje; sem nada hoje, no próximo dia marcado ou, se já passaram todos, no último
-function calEscolherDia(datas){
-  const hoje = calHoje();
-  return datas.find(d => d >= hoje) || datas[datas.length - 1];
 }
 function calEtiquetas(blocos){
   const tipos = {};
@@ -859,12 +859,12 @@ function calDesenharDia(porData){
   });
 }
 function renderCalendario(){
-  const porData = calBlocosPorData(), datas = Object.keys(porData).sort();
+  const porData = calBlocosPorData(), datas = Object.keys(porData);
   $('calVazio').style.display = datas.length ? 'none' : 'block';
-  $('calConteudo').style.display = datas.length ? 'block' : 'none';
-  if(!datas.length) return;
+  $('calConteudo').style.display = 'block';
+  // Abre sempre no dia de hoje do telemóvel (data local), tenha ou não alguma coisa marcada
   if(calDiaAberto === null){
-    calDiaAberto = calEscolherDia(datas);
+    calDiaAberto = calHoje();
     calMesAberto = calDiaAberto.slice(0, 7);
   }
   calDesenharMes(porData);
