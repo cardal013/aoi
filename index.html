@@ -2118,10 +2118,22 @@ footer{ border-top:1px solid var(--border); padding:56px 0 40px; }
     ['adminTab', 'menuAdminBtn', 'mobileAdminBtn'].forEach(id => qs(id).style.display = on ? '' : 'none');
     if (!on) qs('adminFrame').removeAttribute('src');
   }
-  async function checkAdmin(){
+  // Ao abrir a página a sessão guardada pode ainda não estar pronta e o is_admin sai como anónimo (401):
+  // um erro não esconde o Admin, renova a sessão e tenta outra vez
+  async function checkAdmin(attempt = 0){
+    if (!currentUser) return;
     const { data, error } = await supabase.rpc('is_admin');
-    setAdminVisible(!error && data === true);
+    if (!currentUser) return;
+    if (!error) { setAdminVisible(data === true); return; }
+    if (attempt >= 3) return;
+    await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
+    await supabase.auth.refreshSession().catch(() => {});
+    checkAdmin(attempt + 1);
   }
+  supabase.auth.onAuthStateChange(event => {
+    if (event === 'TOKEN_REFRESHED' && currentUser) setTimeout(() => checkAdmin(3), 0);
+  });
+  window.addEventListener('online', () => checkAdmin());
   // O "Voltar ao Aoi" do Admin volta à biblioteca
   window.addEventListener('message', e => {
     if (e.origin === location.origin && e.data && e.data.aoiAdmin === 'close') showAppView('library');
