@@ -65,6 +65,7 @@ END;
 CREATE TRIGGER cloud_dirty_mangas_on_update
 AFTER UPDATE ON mangas
 WHEN new.favorite != old.favorite OR new.reading_status != old.reading_status
+  OR (new.favorite = 1 AND new.viewer != old.viewer)
 BEGIN
   INSERT OR REPLACE INTO cloud_dirty_mangas(manga_id, modified_at)
   VALUES (new._id, CAST(strftime('%s', 'now') AS INTEGER) * 1000 + CAST(substr(strftime('%f', 'now'), 4) AS INTEGER));

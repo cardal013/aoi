@@ -401,18 +401,20 @@ class LibrarySupabaseRepository(
             }.partition { it.webUrl != null }.toList().filter { it.isNotEmpty() }.forEach { rows ->
                 supabase.postgrest["manga_sources"].upsert(rows)
             }
-            supabase.postgrest["user_library"].upsert(
-                mangas.map {
-                    UserLibraryEntrySimple(
-                        userId = userId,
-                        mangaId = mangaRemoteId(it.source, it.url),
-                        status = mapToRemoteStatus(it.readingStatus),
-                        isFavorite = it.favorite,
-                        sourceId = sourceRemoteId(it.source, it.url),
-                        addedAt = now,
-                    )
-                },
-            )
+            // Modo de leitura 0 (predefinição) não vai, para não apagar o que já está na cloud.
+            mangas.map {
+                UserLibraryEntrySimple(
+                    userId = userId,
+                    mangaId = mangaRemoteId(it.source, it.url),
+                    status = mapToRemoteStatus(it.readingStatus),
+                    isFavorite = it.favorite,
+                    sourceId = sourceRemoteId(it.source, it.url),
+                    addedAt = now,
+                    viewerFlags = it.viewerFlags.toInt().takeIf { flags -> flags != 0 },
+                )
+            }.partition { it.viewerFlags != null }.toList().filter { it.isNotEmpty() }.forEach { rows ->
+                supabase.postgrest["user_library"].upsert(rows)
+            }
         }
     }
 
@@ -660,9 +662,13 @@ class LibrarySupabaseRepository(
     /** @return o id local do manga se foi criado ou alterado, ou null se já estava igual à cloud. */
     private suspend fun restoreRemoteMangaLocally(remote: UserLibraryItem, local: Manga?): Long? {
         val status = mapFromRemoteStatus(remote.status)
+        val viewerFlags = remote.viewerFlags?.toLong()?.takeIf { it != 0L }
         if (local != null) {
-            if (local.favorite && local.readingStatus == status) return null
-            mangaRepository.update(MangaUpdate(id = local.id, favorite = true, readingStatus = status))
+            val sameViewer = viewerFlags == null || local.viewerFlags == viewerFlags
+            if (local.favorite && local.readingStatus == status && sameViewer) return null
+            mangaRepository.update(
+                MangaUpdate(id = local.id, favorite = true, readingStatus = status, viewerFlags = viewerFlags),
+            )
             return local.id
         }
         val newManga = Manga.create().copy(
@@ -672,6 +678,7 @@ class LibrarySupabaseRepository(
             favorite = true,
             thumbnailUrl = remote.thumbnailUrl,
             readingStatus = status,
+            viewerFlags = viewerFlags ?: 0L,
             initialized = false,
         )
         return mangaRepository.insertNetworkManga(listOf(newManga)).firstOrNull()?.id
@@ -683,6 +690,7 @@ class LibrarySupabaseRepository(
         status = status,
         sourceId = source.extensionId.toLongOrNull() ?: -1L,
         mangaUrl = source.sourceMangaId,
+        viewerFlags = viewerFlags,
     )
 
     private suspend fun fetchRemoteLibrary(userId: String, updatedSince: String?): List<UserLibraryEntryRemote> {
@@ -811,6 +819,7 @@ internal data class UserLibraryItem(
     val status: String,
     val sourceId: Long,
     val mangaUrl: String,
+    val viewerFlags: Int? = null,
 )
 
 // --- Modelos remotos (esquema do Supabase, ver supabase/schema.sql) ---
@@ -823,6 +832,9 @@ data class UserLibraryEntrySimple(
     @SerialName("is_favorite") val isFavorite: Boolean,
     @SerialName("source_id") val sourceId: String,
     @SerialName("added_at") val addedAt: String,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("viewer_flags") val viewerFlags: Int? = null,
 )
 
 @Serializable
@@ -859,6 +871,7 @@ data class UserLibraryEntryRemote(
     @SerialName("last_page") val lastPage: Int?,
     @SerialName("last_read_at") val lastReadAt: String? = null,
     @SerialName("added_at") val addedAt: String? = null,
+    @SerialName("viewer_flags") val viewerFlags: Int? = null,
 
     // Joins
     val manga: MangaRemote,

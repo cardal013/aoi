@@ -233,6 +233,26 @@ class CloudSyncTriggersTest {
     }
 
     @Test
+    fun `mudar o modo de leitura marca o favorito e não o manga só visto`() {
+        insertManga(id = 1, url = "/a", favorite = true)
+        insertManga(id = 2, url = "/b", favorite = false)
+        exec("DELETE FROM cloud_dirty_mangas")
+
+        exec("UPDATE mangas SET viewer = 2 WHERE _id IN (1, 2)")
+        dirtyMangas() shouldBe listOf(1L)
+    }
+
+    @Test
+    fun `migration 21 faz o modo de leitura marcar o manga`() = runBlocking<Unit> {
+        Database.Schema.migrate(driver, 21, 22).await()
+        insertManga(id = 1, url = "/a", favorite = true)
+        exec("DELETE FROM cloud_dirty_mangas")
+
+        exec("UPDATE mangas SET viewer = 4 WHERE _id = 1")
+        dirtyMangas() shouldBe listOf(1L)
+    }
+
+    @Test
     fun `animes do MAL não acordam o upload dos mangas`() {
         exec(
             "INSERT INTO mal_anime(user_id, mal_id, title, status, touched_at, dirty_at) " +
