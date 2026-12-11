@@ -22,12 +22,14 @@ import kotlinx.coroutines.flow.shareIn
 @SingleIn(AppScope::class)
 class StorageManager(
     private val context: Context,
-    storagePreferences: StoragePreferences,
+    private val storagePreferences: StoragePreferences,
 ) {
 
     private val scope = CoroutineScope(Dispatchers.IO)
 
-    private var baseDir: UniFile? = getBaseDir(storagePreferences.baseStorageDirectory.get())
+    // No arranque o armazenamento pode ainda não estar pronto: enquanto for null, tenta outra vez
+    private var baseDir: UniFile? = null
+        get() = field ?: getBaseDir(storagePreferences.baseStorageDirectory.get()).also { field = it }
 
     private val _changes: Channel<Unit> = Channel(Channel.UNLIMITED)
     val changes = _changes.receiveAsFlow()
