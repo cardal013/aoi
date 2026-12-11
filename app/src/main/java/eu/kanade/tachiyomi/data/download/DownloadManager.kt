@@ -62,6 +62,7 @@ class DownloadManager(
      * Tells the downloader to begin downloads.
      */
     fun startDownloads() {
+        downloader.isPausedByUser = false
         if (downloader.isRunning) return
 
         DownloadJob.start(context)
@@ -71,6 +72,7 @@ class DownloadManager(
      * Tells the downloader to pause downloads.
      */
     fun pauseDownloads() {
+        downloader.isPausedByUser = true
         downloader.pause()
         downloader.stop()
     }
@@ -79,6 +81,7 @@ class DownloadManager(
      * Empties the download queue.
      */
     fun clearQueue() {
+        downloader.isPausedByUser = false
         downloader.clearQueue()
         downloader.stop()
     }
@@ -130,7 +133,7 @@ class DownloadManager(
      * @param autoStart whether to start the downloader after enqueing the chapters.
      */
     suspend fun downloadChapters(manga: Manga, chapters: List<Chapter>, autoStart: Boolean = true) {
-        if (downloader.queueChapters(manga, chapters, autoStart)) startDownloads()
+        if (downloader.queueChapters(manga, chapters, autoStart)) DownloadJob.start(context)
     }
 
     /**
@@ -144,7 +147,14 @@ class DownloadManager(
             addAll(0, downloads)
             reorderQueue(this)
         }
-        startDownloads()
+        startDownloadsUnlessPaused()
+    }
+
+    /**
+     * Retoma a fila, a não ser que tenha sido posta em pausa por quem usa a app.
+     */
+    fun startDownloadsUnlessPaused() {
+        if (!downloader.isPausedByUser) startDownloads()
     }
 
     /**

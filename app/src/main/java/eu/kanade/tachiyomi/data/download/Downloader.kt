@@ -109,6 +109,12 @@ class Downloader(
     @Volatile
     var isPaused: Boolean = false
 
+    /**
+     * A fila foi posta em pausa por quem usa a app: transferir um capítulo põe-no na fila mas não a retoma.
+     */
+    @Volatile
+    var isPausedByUser: Boolean = false
+
     init {
         launchNow {
             val chapters = async { store.restore() }
@@ -323,7 +329,7 @@ class Downloader(
         }
 
         // Com a fila parada (erro, sem rede, app reaberta) o capítulo novo ficava à espera para sempre
-        return autoStart && !isRunning && queueState.value.any { queued -> missing.any { it.id == queued.chapter.id } }
+        return autoStart && !isRunning && !isPausedByUser && queueState.value.any { queued -> missing.any { it.id == queued.chapter.id } }
     }
 
     /**
