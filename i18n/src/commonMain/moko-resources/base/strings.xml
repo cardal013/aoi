@@ -176,6 +176,13 @@
     <string name="update_errors_hint_timeout">The site took too long to answer. Retry later.</string>
     <string name="pref_auto_update_extensions">Update extensions automatically</string>
     <string name="pref_auto_update_extensions_summary">When the app opens. Android may still ask to confirm extensions that another app installed.</string>
+    <string name="edit_info">Edit info</string>
+    <string name="edit_info_description">Description</string>
+    <string name="edit_info_genres">Genres</string>
+    <string name="edit_info_genres_hint">Separated by commas</string>
+    <string name="edit_info_explanation">What you change here stays, even when the source updates this manga. Use Reset to get the source\'s info back.</string>
+    <string name="edit_info_reset">Reset to source info</string>
+    <string name="edit_info_reset_failed">Couldn\'t get the info from the source</string>
     <string name="updates_group_chapters">%1$d new chapters</string>
     <string name="updates_group_unread">%1$d unread</string>
     <string name="update_errors_hint_other">Retry, or open it in WebView to see what the site shows.</string>
