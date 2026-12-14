@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -145,12 +147,12 @@ class ExtensionManager(
     /**
      * Finds the available extensions in the [api] and updates [availableExtensionMapFlow].
      */
-    suspend fun findAvailableExtensions() {
+    suspend fun findAvailableExtensions(showErrors: Boolean = true) {
         val extensions: List<Extension.Available> = try {
             api.findExtensions()
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
-            withUIContext { context.toast(MR.strings.extension_api_error) }
+            if (showErrors) withUIContext { context.toast(MR.strings.extension_api_error) }
             return
         }
 
@@ -253,6 +255,18 @@ class ExtensionManager(
         val availableExt = availableExtensionMapFlow.value[extension.pkgName] ?: return emptyFlow()
         val isUpdateForPrivatelyInstalled = !extension.isShared
         return installer.downloadAndInstall(availableExt.apkUrl, availableExt, isUpdateForPrivatelyInstalled)
+    }
+
+    // Uma de cada vez: o instalador do Android só trata de uma sessão a pedir confirmação
+    suspend fun updateAllExtensions() {
+        findAvailableExtensions(showErrors = false)
+        installedExtensionMapFlow.value.values
+            .filter { it.hasUpdate }
+            .forEach { extension ->
+                updateExtension(extension)
+                    .catch { logcat(LogPriority.ERROR, it) { "Não deu para atualizar ${extension.pkgName}" } }
+                    .collect()
+            }
     }
 
     fun cancelInstallUpdateExtension(extension: Extension) {

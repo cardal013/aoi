@@ -67,6 +67,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.interactor.GetIncognitoState
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.AppStateBanners
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
@@ -79,6 +80,7 @@ import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
+import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.api.ExtensionApi
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.anime.watch.AnimeWatchScreen
@@ -142,6 +144,10 @@ class MainActivity : BaseActivity() {
     @Inject private lateinit var getIncognitoState: GetIncognitoState
 
     @Inject private lateinit var extensionApi: ExtensionApi
+
+    @Inject private lateinit var extensionManager: ExtensionManager
+
+    @Inject private lateinit var sourcePreferences: SourcePreferences
 
     // To be checked by splash screen. If true then splash screen will be removed.
     var ready = false
@@ -339,7 +345,11 @@ class MainActivity : BaseActivity() {
         // Extensions updates
         LaunchedEffect(Unit) {
             try {
-                extensionApi.checkForUpdates(context)
+                if (sourcePreferences.autoUpdateExtensions.get()) {
+                    extensionManager.updateAllExtensions()
+                } else {
+                    extensionApi.checkForUpdates(context)
+                }
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
             }

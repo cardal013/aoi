@@ -174,6 +174,8 @@
     <string name="update_errors_hint_not_found">The manga is no longer at this address. Migrate it to another source.</string>
     <string name="update_errors_hint_too_many_requests">The site got too many requests. Wait a bit and retry.</string>
     <string name="update_errors_hint_timeout">The site took too long to answer. Retry later.</string>
+    <string name="pref_auto_update_extensions">Update extensions automatically</string>
+    <string name="pref_auto_update_extensions_summary">When the app opens. Android may still ask to confirm extensions that another app installed.</string>
     <string name="updates_group_chapters">%1$d new chapters</string>
     <string name="updates_group_unread">%1$d unread</string>
     <string name="update_errors_hint_other">Retry, or open it in WebView to see what the site shows.</string>
