@@ -395,7 +395,7 @@ class MangaViewModel(
     }
 
     fun showRemoveFromLibraryDialog() {
-        if (successState?.manga?.favorite == true) dialog.value = Dialog.RemoveFromLibrary
+        if (successState?.manga?.favorite == true) updateSuccessState { it.copy(dialog = Dialog.RemoveFromLibrary) }
     }
 
     fun showChangeCategoryDialog() {
