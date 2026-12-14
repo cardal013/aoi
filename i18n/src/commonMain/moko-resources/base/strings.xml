@@ -163,6 +163,18 @@
     <string name="downloads_outside_library_none">No downloads outside the library</string>
     <string name="downloads_outside_library_title">%1$d manga not in library</string>
     <string name="downloads_outside_library_deleted">Deleted downloads of %1$d manga</string>
+    <string name="update_errors">Update errors</string>
+    <string name="update_errors_summary">%1$d manga failed in the last update</string>
+    <string name="update_errors_none">No errors in the last update</string>
+    <string name="update_errors_retry_all">Retry all</string>
+    <string name="update_errors_clear">Clear list</string>
+    <string name="update_errors_unknown">Unknown error</string>
+    <string name="update_errors_hint_source_missing">The extension isn\'t installed. Install it in Browse or migrate the manga to another source.</string>
+    <string name="update_errors_hint_blocked">The site is blocking the app. Open it in WebView, pass the check and retry.</string>
+    <string name="update_errors_hint_not_found">The manga is no longer at this address. Migrate it to another source.</string>
+    <string name="update_errors_hint_too_many_requests">The site got too many requests. Wait a bit and retry.</string>
+    <string name="update_errors_hint_timeout">The site took too long to answer. Retry later.</string>
+    <string name="update_errors_hint_other">Retry, or open it in WebView to see what the site shows.</string>
 
     <!-- Aoi: backup no More -->
     <string name="more_admin">Admin</string>

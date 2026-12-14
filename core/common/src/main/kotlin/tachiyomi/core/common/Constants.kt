@@ -19,6 +19,7 @@ object Constants {
     const val SHORTCUT_SOURCES = "eu.kanade.tachiyomi.SHOW_CATALOGUES"
     const val SHORTCUT_EXTENSIONS = "eu.kanade.tachiyomi.EXTENSIONS"
     const val SHORTCUT_DOWNLOADS = "eu.kanade.tachiyomi.SHOW_DOWNLOADS"
+    const val SHORTCUT_UPDATE_ERRORS = "com.cardal.aoi.SHOW_UPDATE_ERRORS"
 
     // Aoi: botões do widget da biblioteca (o receiver está na app, o widget não vê o LibraryUpdateJob)
     const val LIBRARY_REFRESH_RECEIVER = "eu.kanade.tachiyomi.data.library.LibraryRefreshReceiver"

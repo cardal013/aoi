@@ -26,6 +26,7 @@ import mihon.icons.materialsymbols.automirroredrounded.Label
 import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.CloudOff
 import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.Error
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.NewReleases
 import mihon.icons.materialsymbols.rounded.Person
@@ -49,6 +50,8 @@ fun MoreScreen(
     incognitoMode: Boolean,
     onIncognitoModeChange: (Boolean) -> Unit,
     onClickDownloadQueue: () -> Unit,
+    updateErrorCount: Int,
+    onClickUpdateErrors: () -> Unit,
     onClickHistory: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
@@ -178,6 +181,16 @@ fun MoreScreen(
                     icon = MaterialSymbols.Rounded.Download,
                     onPreferenceClick = onClickDownloadQueue,
                 )
+            }
+            if (updateErrorCount > 0) {
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.update_errors),
+                        subtitle = stringResource(MR.strings.update_errors_summary, updateErrorCount),
+                        icon = MaterialSymbols.Rounded.Error,
+                        onPreferenceClick = onClickUpdateErrors,
+                    )
+                }
             }
             // Aoi: o History saiu da barra de baixo (o Watch ficou no lugar dele)
             item {
