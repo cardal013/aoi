@@ -4,9 +4,11 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.lifecycle.asFlow
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -58,9 +60,12 @@ class DownloadJob(context: Context, workerParams: WorkerParameters) : CoroutineW
     }
 
     override suspend fun doWork(): Result {
+        if (downloader.isPausedByUser) return Result.success()
+
         var networkIssue = networkIssue()
         if (networkIssue != null) {
             downloader.stop(networkIssue)
+            resumeWhenNetworkReturns()
             return Result.failure()
         }
 
@@ -75,9 +80,25 @@ class DownloadJob(context: Context, workerParams: WorkerParameters) : CoroutineW
             }
         } finally {
             if (downloader.isRunning && (networkIssue != null || isStopped)) downloader.stop(networkIssue)
+            if (networkIssue != null) resumeWhenNetworkReturns()
         }
 
         return Result.success()
+    }
+
+    // A fila fica à espera e o WorkManager volta a pô-la a andar quando há rede outra vez
+    private fun resumeWhenNetworkReturns() {
+        if (downloader.queueState.value.isEmpty() || downloader.isPausedByUser) return
+        val networkType = when {
+            downloadPreferences.downloadOnlyOverWifi.get() -> NetworkType.UNMETERED
+            else -> NetworkType.CONNECTED
+        }
+        val request = OneTimeWorkRequestBuilder<DownloadJob>()
+            .addTag(TAG)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(networkType).build())
+            .build()
+        WorkManager.getInstance(applicationContext)
+            .enqueueUniqueWork(WAIT_FOR_NETWORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
     private fun networkIssue(): String? {
@@ -92,8 +113,10 @@ class DownloadJob(context: Context, workerParams: WorkerParameters) : CoroutineW
 
     companion object {
         private const val TAG = "Downloader"
+        private const val WAIT_FOR_NETWORK_NAME = "Downloader-waitForNetwork"
 
         fun start(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(WAIT_FOR_NETWORK_NAME)
             val request = OneTimeWorkRequestBuilder<DownloadJob>()
                 .addTag(TAG)
                 .build()

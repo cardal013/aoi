@@ -233,6 +233,13 @@ class UpdatesViewModel(
             }
     }
 
+    val isUpdatingLibrary: StateFlow<Boolean> = LibraryUpdateJob.isRunningFlow(context)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), false)
+
+    fun stopLibraryUpdate() {
+        LibraryUpdateJob.stop(context)
+    }
+
     fun updateLibrary(): Boolean {
         val started = LibraryUpdateJob.startNow(context.workManager)
         viewModelScope.launch {
