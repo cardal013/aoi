@@ -178,6 +178,9 @@
     <string name="pref_auto_update_extensions_summary">When the app opens. Android may still ask to confirm extensions that another app installed.</string>
     <string name="stop_library_update">Stop update</string>
     <string name="search_chapter_count">%1$d ch.</string>
+    <string name="volume_header">Volume %1$d</string>
+    <string name="volume_header_none">No volume</string>
+    <string name="volume_header_progress">%1$d chapters · %2$d read</string>
     <string name="edit_info">Edit info</string>
     <string name="edit_info_description">Description</string>
     <string name="edit_info_genres">Genres</string>

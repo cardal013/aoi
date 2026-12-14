@@ -174,6 +174,8 @@ class MangaScreen(
             onMultiDeleteClicked = viewModel::showDeleteChapterDialog,
             onChapterSwipe = viewModel::chapterSwipe,
             onChapterSelected = viewModel::toggleSelection,
+            onToggleVolume = viewModel::toggleVolume,
+            onVolumeSelected = viewModel::setChaptersSelection,
             onAllChapterSelected = viewModel::toggleAllSelection,
             onInvertSelection = viewModel::invertSelection,
         )

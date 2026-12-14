@@ -54,6 +54,7 @@ import eu.kanade.presentation.manga.components.MangaChapterListItem
 import eu.kanade.presentation.manga.components.MangaInfoBox
 import eu.kanade.presentation.manga.components.MangaToolbar
 import eu.kanade.presentation.manga.components.MissingChapterCountListItem
+import eu.kanade.presentation.manga.components.VolumeHeaderListItem
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
@@ -125,6 +126,8 @@ fun MangaScreen(
 
     // Chapter selection
     onChapterSelected: (ChapterList.Item, Boolean, Boolean) -> Unit,
+    onToggleVolume: (String) -> Unit,
+    onVolumeSelected: (List<Long>, Boolean) -> Unit,
     onAllChapterSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
 ) {
@@ -168,6 +171,8 @@ fun MangaScreen(
             onMultiDeleteClicked = onMultiDeleteClicked,
             onChapterSwipe = onChapterSwipe,
             onChapterSelected = onChapterSelected,
+            onToggleVolume = onToggleVolume,
+            onVolumeSelected = onVolumeSelected,
             onAllChapterSelected = onAllChapterSelected,
             onInvertSelection = onInvertSelection,
         )
@@ -204,6 +209,8 @@ fun MangaScreen(
             onMultiDeleteClicked = onMultiDeleteClicked,
             onChapterSwipe = onChapterSwipe,
             onChapterSelected = onChapterSelected,
+            onToggleVolume = onToggleVolume,
+            onVolumeSelected = onVolumeSelected,
             onAllChapterSelected = onAllChapterSelected,
             onInvertSelection = onInvertSelection,
         )
@@ -258,6 +265,8 @@ private fun MangaScreenSmallImpl(
 
     // Chapter selection
     onChapterSelected: (ChapterList.Item, Boolean, Boolean) -> Unit,
+    onToggleVolume: (String) -> Unit,
+    onVolumeSelected: (List<Long>, Boolean) -> Unit,
     onAllChapterSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
 ) {
@@ -446,6 +455,8 @@ private fun MangaScreenSmallImpl(
                         onChapterClicked = onChapterClicked,
                         onDownloadChapter = onDownloadChapter,
                         onChapterSelected = onChapterSelected,
+                        onToggleVolume = onToggleVolume,
+                        onVolumeSelected = onVolumeSelected,
                         onChapterSwipe = onChapterSwipe,
                     )
                 }
@@ -502,6 +513,8 @@ fun MangaScreenLargeImpl(
 
     // Chapter selection
     onChapterSelected: (ChapterList.Item, Boolean, Boolean) -> Unit,
+    onToggleVolume: (String) -> Unit,
+    onVolumeSelected: (List<Long>, Boolean) -> Unit,
     onAllChapterSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
 ) {
@@ -685,6 +698,8 @@ fun MangaScreenLargeImpl(
                                 onChapterClicked = onChapterClicked,
                                 onDownloadChapter = onDownloadChapter,
                                 onChapterSelected = onChapterSelected,
+                                onToggleVolume = onToggleVolume,
+                                onVolumeSelected = onVolumeSelected,
                                 onChapterSwipe = onChapterSwipe,
                             )
                         }
@@ -746,12 +761,15 @@ private fun LazyListScope.sharedChapterItems(
     onChapterClicked: (Chapter) -> Unit,
     onDownloadChapter: ((List<ChapterList.Item>, ChapterDownloadAction) -> Unit)?,
     onChapterSelected: (ChapterList.Item, Boolean, Boolean) -> Unit,
+    onToggleVolume: (String) -> Unit,
+    onVolumeSelected: (List<Long>, Boolean) -> Unit,
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
 ) {
     items(
         items = chapters,
         key = { item ->
             when (item) {
+                is ChapterList.VolumeHeader -> "volume-${item.key}"
                 is ChapterList.MissingCount -> "missing-count-${item.id}"
                 is ChapterList.Item -> "chapter-${item.id}"
             }
@@ -761,6 +779,22 @@ private fun LazyListScope.sharedChapterItems(
         val haptic = LocalHapticFeedback.current
 
         when (item) {
+            is ChapterList.VolumeHeader -> {
+                VolumeHeaderListItem(
+                    header = item,
+                    onClick = {
+                        if (isAnyChapterSelected) {
+                            onVolumeSelected(item.chapterIds, !item.allSelected)
+                        } else {
+                            onToggleVolume(item.key)
+                        }
+                    },
+                    onLongClick = {
+                        onVolumeSelected(item.chapterIds, !item.allSelected)
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    },
+                )
+            }
             is ChapterList.MissingCount -> {
                 MissingChapterCountListItem(count = item.count)
             }
