@@ -19,12 +19,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.Navigator
+import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.size.Size
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.domain.manga.model.hasCustomCover
 import eu.kanade.domain.manga.model.toSManga
@@ -39,6 +39,7 @@ import eu.kanade.presentation.manga.components.MangaCoverDialog
 import eu.kanade.presentation.manga.components.ReadingStatusDialog
 import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
+import eu.kanade.presentation.manga.components.WhatToReadNextSheet
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
@@ -287,6 +288,17 @@ class MangaScreen(
                     initialStatus = dialog.initialStatus,
                     onDismissRequest = onDismissRequest,
                     onConfirmed = viewModel::setReadingStatus,
+                )
+            }
+            is MangaViewModel.Dialog.WhatToReadNext -> {
+                WhatToReadNextSheet(
+                    finishedTitle = dialog.finishedTitle,
+                    recommendations = dialog.recommendations,
+                    onClickRecommendation = {
+                        onDismissRequest()
+                        navigator.push(GlobalSearchScreen(it.title))
+                    },
+                    onDismissRequest = onDismissRequest,
                 )
             }
         }

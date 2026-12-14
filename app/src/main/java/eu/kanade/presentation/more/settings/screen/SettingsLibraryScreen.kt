@@ -258,6 +258,11 @@ object SettingsLibraryScreen : SearchableSettings {
                     preference = libraryPreferences.hideMissingChapters,
                     title = stringResource(MR.strings.pref_hide_missing_chapter_indicators),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.suggestWhatToReadNext,
+                    title = stringResource(MR.strings.pref_suggest_what_to_read_next),
+                    subtitle = stringResource(MR.strings.pref_suggest_what_to_read_next_summary),
+                ),
             ),
         )
     }

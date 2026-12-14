@@ -34,6 +34,8 @@ import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.util.formattedMessage
+import eu.kanade.tachiyomi.data.account.mangaRemoteId
+import eu.kanade.tachiyomi.data.anime.MalAnimeApi
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -125,6 +127,7 @@ class MangaViewModel(
     private val sourceManager: SourceManager,
     private val refreshTracks: RefreshTracks,
     private val coverCache: CoverCache,
+    private val malAnimeApi: MalAnimeApi,
 ) : ViewModel() {
 
     val state: StateFlow<MangaViewModel.State>
@@ -510,7 +513,27 @@ class MangaViewModel(
                     readingStatus = status,
                 ),
             )
+            val justFinished = status == ReadingStatus.COMPLETED && manga.readingStatus != ReadingStatus.COMPLETED
+            if (justFinished && libraryPreferences.suggestWhatToReadNext.get()) {
+                showWhatToReadNext(manga)
+            }
         }
+    }
+
+    private suspend fun showWhatToReadNext(manga: Manga) {
+        val malId = getTracks.await(manga.id)
+            .firstOrNull { it.trackerId == trackerManager.myAnimeList.id && it.remoteId > 0 }
+            ?.remoteId
+        val recommendations = try {
+            malAnimeApi.mangaRecommendations(malId, mangaRemoteId(manga.source, manga.url))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Sugestões do MAL falharam" }
+            return
+        }
+        if (recommendations.isEmpty()) return
+        updateSuccessState { it.copy(dialog = Dialog.WhatToReadNext(manga.title, recommendations)) }
     }
 
     // Manga info - end
@@ -1091,6 +1114,10 @@ class MangaViewModel(
         data object SettingsSheet : Dialog
         data object TrackSheet : Dialog
         data object FullCover : Dialog
+        data class WhatToReadNext(
+            val finishedTitle: String,
+            val recommendations: List<MalAnimeApi.MangaRecommendation>,
+        ) : Dialog
     }
 
     fun dismissDialog() {

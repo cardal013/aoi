@@ -28,6 +28,10 @@ class DownloadPreferences(
 
     val autoDownloadWhileReading: Preference<Int> = preferenceStore.getInt("auto_download_while_reading", 0)
 
+    val keepNextChaptersReady: Preference<Boolean> = preferenceStore.getBoolean("keep_next_chapters_ready", false)
+
+    val keepNextChaptersReadyCount: Preference<Int> = preferenceStore.getInt("keep_next_chapters_ready_count", 3)
+
     val removeAfterReadSlots: Preference<Int> = preferenceStore.getInt("remove_after_read_slots", -1)
 
     val removeAfterMarkedAsRead: Preference<Boolean> = preferenceStore.getBoolean(
