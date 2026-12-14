@@ -395,6 +395,10 @@ class MangaViewModel(
         }
     }
 
+    fun showRemoveFromLibraryDialog() {
+        if (successState?.manga?.favorite == true) updateSuccessState { it.copy(dialog = Dialog.RemoveFromLibrary) }
+    }
+
     fun showChangeCategoryDialog() {
         val manga = successState?.manga ?: return
         viewModelScope.launch {
@@ -673,6 +677,7 @@ class MangaViewModel(
                 downloadManager.startDownloadNow(chapterId)
             } else {
                 downloadChapters(chapters)
+                toggleAllSelection(false)
             }
 
             if (!isFavorited && !successState.hasPromptedToAddBefore) {
@@ -816,7 +821,6 @@ class MangaViewModel(
     private suspend fun downloadChapters(chapters: List<Chapter>) {
         val manga = successState?.manga ?: return
         downloadManager.downloadChapters(manga, chapters)
-        toggleAllSelection(false)
     }
 
     /**
@@ -1110,6 +1114,7 @@ class MangaViewModel(
         data class Migrate(val target: Manga, val current: Manga) : Dialog
         data class SetFetchInterval(val manga: Manga) : Dialog
         data class ReadingStatus(val initialStatus: tachiyomi.domain.manga.model.ReadingStatus) : Dialog
+        data object RemoveFromLibrary : Dialog
         data object SettingsSheet : Dialog
         data object TrackSheet : Dialog
         data object FullCover : Dialog
