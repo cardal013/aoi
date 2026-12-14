@@ -5,9 +5,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
@@ -19,14 +21,19 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.withIOContext
+import tachiyomi.domain.chapter.service.ChapterRecognition
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 abstract class SearchViewModel(
@@ -85,6 +92,37 @@ abstract class SearchViewModel(
                     value = manga
                 }
         }
+    }
+
+    private val chapterCounts = ConcurrentHashMap<Long, Int>()
+    private val chapterCountPermits = Semaphore(CHAPTER_COUNT_PARALLEL_REQUESTS)
+
+    // Só corre para as capas que estão no ecrã: sair do ecrã cancela o pedido
+    @Composable
+    fun getChapterCount(manga: Manga): androidx.compose.runtime.State<Int?> {
+        return produceState(initialValue = chapterCounts[manga.id], manga.id) {
+            if (value != null) return@produceState
+            value = chapterCountPermits.withPermit { withIOContext { countChapters(manga) } }
+        }
+    }
+
+    private suspend fun countChapters(manga: Manga): Int? {
+        chapterCounts[manga.id]?.let { return it }
+        val source = sourceManager.get(manga.source) ?: return null
+        val chapters = try {
+            source.getMangaUpdate(manga.toSManga(), emptyList(), fetchDetails = false, fetchChapters = true).chapters
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            return null
+        }
+        val (numbered, unnumbered) = chapters
+            .map { ChapterRecognition.parseChapterNumber(manga.title, it.name, it.chapter_number.toDouble()) to it }
+            .partition { (number, _) -> number >= 0 }
+        val count = numbered.distinctBy { (number, _) -> number }.size +
+            unnumbered.distinctBy { (_, chapter) -> chapter.name.trim().lowercase() }.size
+        chapterCounts[manga.id] = count
+        return count
     }
 
     open suspend fun getEnabledSources(): List<Source> {
@@ -252,3 +290,5 @@ sealed interface SearchItemResult {
         return !onlyShowHasResults || (this is Success && !this.isEmpty)
     }
 }
+
+private const val CHAPTER_COUNT_PARALLEL_REQUESTS = 3

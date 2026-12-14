@@ -38,6 +38,8 @@ import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.ExpandLess
+import mihon.icons.materialsymbols.rounded.ExpandMore
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.Circle
 import tachiyomi.domain.updates.model.UpdatesWithRelations
@@ -69,6 +71,8 @@ internal fun LazyListScope.updatesUiItems(
     uiModels: List<UpdatesUiModel>,
     selectionMode: Boolean,
     onUpdateSelected: (UpdatesItem, Boolean, Boolean) -> Unit,
+    onGroupSelected: (List<UpdatesItem>, Boolean) -> Unit,
+    onToggleGroup: (String) -> Unit,
     onClickCover: (UpdatesItem) -> Unit,
     onClickUpdate: (UpdatesItem) -> Unit,
     onDownloadChapter: (List<UpdatesItem>, ChapterDownloadAction) -> Unit,
@@ -79,12 +83,14 @@ internal fun LazyListScope.updatesUiItems(
             when (it) {
                 is UpdatesUiModel.Header -> "header"
                 is UpdatesUiModel.Item -> "item"
+                is UpdatesUiModel.Group -> "group"
             }
         },
         key = {
             when (it) {
                 is UpdatesUiModel.Header -> "updatesHeader-${it.hashCode()}"
                 is UpdatesUiModel.Item -> "updates-${it.item.update.mangaId}-${it.item.update.chapterId}"
+                is UpdatesUiModel.Group -> "updatesGroup-${it.key}"
             }
         },
     ) { item ->
@@ -95,10 +101,28 @@ internal fun LazyListScope.updatesUiItems(
                     text = relativeDateText(item.date),
                 )
             }
+            is UpdatesUiModel.Group -> {
+                val allSelected = item.items.all { it.selected }
+                UpdatesGroupItem(
+                    modifier = Modifier.animateItem(),
+                    group = item,
+                    selected = allSelected,
+                    onClick = {
+                        when {
+                            selectionMode -> onGroupSelected(item.items, !allSelected)
+                            else -> onToggleGroup(item.key)
+                        }
+                    },
+                    onLongClick = { onGroupSelected(item.items, !allSelected) },
+                    onClickCover = { onClickCover(item.items.first()) }.takeIf { !selectionMode },
+                )
+            }
             is UpdatesUiModel.Item -> {
                 val updatesItem = item.item
                 UpdatesUiItem(
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier
+                        .animateItem()
+                        .then(if (item.nested) Modifier.padding(start = NESTED_CHAPTER_INDENT) else Modifier),
                     update = updatesItem.update,
                     selected = updatesItem.selected,
                     readProgress = updatesItem.update.lastPageRead
@@ -127,6 +151,90 @@ internal fun LazyListScope.updatesUiItems(
                 )
             }
         }
+    }
+}
+
+private val NESTED_CHAPTER_INDENT = 24.dp
+
+@Composable
+private fun UpdatesGroupItem(
+    group: UpdatesUiModel.Group,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onClickCover: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val first = group.items.first().update
+    val unread = group.items.count { !it.update.read }
+    val textAlpha = if (unread == 0) DISABLED_ALPHA else 1f
+
+    Row(
+        modifier = modifier
+            .selectedBackground(selected)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    onLongClick()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+            )
+            .height(56.dp)
+            .padding(horizontal = MaterialTheme.padding.medium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MangaCover.Square(
+            modifier = Modifier
+                .padding(vertical = 6.dp)
+                .fillMaxHeight(),
+            data = first.coverData,
+            onClick = onClickCover,
+        )
+        Column(
+            modifier = Modifier
+                .padding(horizontal = MaterialTheme.padding.medium)
+                .weight(1f),
+        ) {
+            Text(
+                text = first.mangaTitle,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalContentColor.current.copy(alpha = textAlpha),
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (unread > 0) {
+                    Icon(
+                        imageVector = MaterialSymbols.RoundedFilled.Circle,
+                        contentDescription = stringResource(MR.strings.unread),
+                        modifier = Modifier
+                            .height(8.dp)
+                            .padding(end = 4.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Text(
+                    text = stringResource(MR.strings.updates_group_chapters, group.items.size),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalContentColor.current.copy(alpha = textAlpha),
+                )
+                if (unread in 1..<group.items.size) {
+                    DotSeparatorText()
+                    Text(
+                        text = stringResource(MR.strings.updates_group_unread, unread),
+                        maxLines = 1,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                    )
+                }
+            }
+        }
+        Icon(
+            imageVector = if (group.expanded) MaterialSymbols.Rounded.ExpandLess else MaterialSymbols.Rounded.ExpandMore,
+            contentDescription = null,
+        )
     }
 }
 

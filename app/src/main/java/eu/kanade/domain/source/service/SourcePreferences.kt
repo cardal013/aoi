@@ -59,6 +59,8 @@ class SourcePreferences(
 
     val extensionUpdatesCount: Preference<Int> = preferenceStore.getInt("ext_updates_count", 0)
 
+    val autoUpdateExtensions: Preference<Boolean> = preferenceStore.getBoolean("auto_update_extensions", true)
+
     val extensionRepoImportPromptShown: Preference<Boolean> = preferenceStore.getBoolean(
         "extension_repo_import_prompt_shown",
         false,

@@ -75,6 +75,7 @@ import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.model.NoChaptersException
+import tachiyomi.domain.chapter.service.VolumeRecognition
 import tachiyomi.domain.chapter.service.calculateChapterGap
 import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -1034,6 +1035,27 @@ class MangaViewModel(
         }
     }
 
+    fun setChaptersSelection(chapterIds: List<Long>, selected: Boolean) {
+        val ids = chapterIds.toSet()
+        updateSuccessState { successState ->
+            val newChapters = successState.chapters.map {
+                if (it.id !in ids) return@map it
+                selectedChapterIds.addOrRemove(it.id, selected)
+                it.copy(selected = selected)
+            }
+            selectedPositions[0] = -1
+            selectedPositions[1] = -1
+            successState.copy(chapters = newChapters)
+        }
+    }
+
+    fun toggleVolume(key: String) {
+        updateSuccessState { successState ->
+            val collapsed = successState.collapsedVolumes
+            successState.copy(collapsedVolumes = if (key in collapsed) collapsed - key else collapsed + key)
+        }
+    }
+
     fun invertSelection() {
         updateSuccessState { successState ->
             val newChapters = successState.chapters.map {
@@ -1147,6 +1169,7 @@ class MangaViewModel(
             val dialog: Dialog? = null,
             val hasPromptedToAddBefore: Boolean = false,
             val hideMissingChapters: Boolean = false,
+            val collapsedVolumes: Set<String> = emptySet(),
         ) : State {
             val processedChapters by lazy {
                 chapters.applyFilters(manga).toList()
@@ -1157,6 +1180,12 @@ class MangaViewModel(
             }
 
             val chapterListItems by lazy {
+                chaptersWithMissingCounts
+                    .withVolumeHeaders(processedChapters)
+                    .withoutCollapsedVolumes(collapsedVolumes)
+            }
+
+            private val chaptersWithMissingCounts: List<ChapterList> by lazy {
                 if (hideMissingChapters) {
                     return@lazy processedChapters
                 }
@@ -1215,6 +1244,16 @@ class MangaViewModel(
 @Immutable
 sealed class ChapterList {
     @Immutable
+    data class VolumeHeader(
+        val key: String,
+        val volume: Int?,
+        val chapterIds: List<Long>,
+        val readCount: Int,
+        val allSelected: Boolean,
+        val collapsed: Boolean = false,
+    ) : ChapterList()
+
+    @Immutable
     data class MissingCount(
         val id: String,
         val count: Int,
@@ -1229,5 +1268,64 @@ sealed class ChapterList {
     ) : ChapterList() {
         val id = chapter.id
         val isDownloaded = downloadState == Download.State.DOWNLOADED
+    }
+}
+
+private const val MIN_VOLUMES_TO_GROUP = 2
+
+/**
+ * Põe um cabeçalho antes de cada sequência de capítulos do mesmo volume. Só quando a fonte dá
+ * volumes a pelo menos metade dos capítulos e há mais do que um volume.
+ */
+private fun List<ChapterList>.withVolumeHeaders(items: List<ChapterList.Item>): List<ChapterList> {
+    val volumes = items.associate { it.id to VolumeRecognition.parseVolume(it.chapter.name) }
+    val distinctVolumes = volumes.values.filterNotNull().distinct().size
+    val chaptersWithVolume = volumes.values.count { it != null }
+    if (distinctVolumes < MIN_VOLUMES_TO_GROUP || chaptersWithVolume * 2 < items.size) return this
+
+    val result = mutableListOf<ChapterList>()
+    var run = mutableListOf<ChapterList>()
+    var runItems = mutableListOf<ChapterList.Item>()
+    var runVolume: Int? = null
+
+    fun closeRun() {
+        if (runItems.isNotEmpty()) {
+            result += ChapterList.VolumeHeader(
+                key = "$runVolume-${result.size}",
+                volume = runVolume,
+                chapterIds = runItems.map { it.id },
+                readCount = runItems.count { it.chapter.read },
+                allSelected = runItems.all { it.selected },
+            )
+        }
+        result += run
+        run = mutableListOf()
+        runItems = mutableListOf()
+    }
+
+    forEach { entry ->
+        if (entry is ChapterList.Item) {
+            val volume = volumes[entry.id]
+            if (runItems.isNotEmpty() && volume != runVolume) closeRun()
+            runVolume = volume
+            runItems += entry
+        }
+        run += entry
+    }
+    closeRun()
+    return result
+}
+
+private fun List<ChapterList>.withoutCollapsedVolumes(collapsed: Set<String>): List<ChapterList> {
+    var hidden = false
+    return mapNotNull { entry ->
+        when {
+            entry is ChapterList.VolumeHeader -> {
+                hidden = entry.key in collapsed
+                entry.copy(collapsed = hidden)
+            }
+            hidden -> null
+            else -> entry
+        }
     }
 }

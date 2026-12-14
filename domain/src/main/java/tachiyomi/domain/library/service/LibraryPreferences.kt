@@ -218,6 +218,9 @@ class LibraryPreferences(
 
     val updateMangaTitles: Preference<Boolean> = preferenceStore.getBoolean("pref_update_library_manga_titles", false)
 
+    // Campos que editei à mão, como "<id do manga>:<campo>": a fonte já não os reescreve
+    val editedMangaFields: Preference<Set<String>> = preferenceStore.getStringSet("edited_manga_fields", emptySet())
+
     val disallowNonAsciiFilenames: Preference<Boolean> = preferenceStore.getBoolean(
         "disallow_non_ascii_filenames",
         false,

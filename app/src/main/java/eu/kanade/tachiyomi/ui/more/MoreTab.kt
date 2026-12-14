@@ -37,13 +37,18 @@ import eu.kanade.tachiyomi.data.account.AdminRepository
 import eu.kanade.tachiyomi.data.account.CloudSync
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.data.library.UpdateErrorStore
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.more.account.AccountScreen
 import eu.kanade.tachiyomi.ui.more.admin.AdminScreen
+import eu.kanade.tachiyomi.ui.more.calendar.ReleaseCalendarScreen
+import eu.kanade.tachiyomi.ui.more.updateerrors.UpdateErrorsScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsScreen
+import eu.kanade.tachiyomi.ui.stats.wrapped.WrappedScreen
+import eu.kanade.tachiyomi.ui.stats.wrapped.WrappedSeason
 import eu.kanade.tachiyomi.ui.tutorial.TutorialAction
 import eu.kanade.tachiyomi.ui.tutorial.TutorialTarget
 import eu.kanade.tachiyomi.util.system.DeviceUtil
@@ -87,6 +92,7 @@ data object MoreTab : Tab {
         val downloadQueueState by viewModel.downloadQueueState.collectAsState()
         val isAdmin by viewModel.isAdmin.collectAsState()
         val syncFailed by viewModel.syncFailed.collectAsState()
+        val updateErrorCount by viewModel.updateErrorCount.collectAsState()
 
         val chooseBackup = rememberLauncherForActivityResult(
             object : ActivityResultContracts.GetContent() {
@@ -142,6 +148,8 @@ data object MoreTab : Tab {
             incognitoMode = viewModel.incognitoMode,
             onIncognitoModeChange = { viewModel.incognitoMode = it },
             onClickDownloadQueue = { navigator.push(DownloadQueueScreen) },
+            updateErrorCount = updateErrorCount,
+            onClickUpdateErrors = { navigator.push(UpdateErrorsScreen()) },
             onClickHistory = { navigator.push(HistoryTab) },
             onClickCategories = { navigator.push(CategoryScreen()) },
             onClickStats = { navigator.push(StatsScreen()) },
@@ -151,6 +159,12 @@ data object MoreTab : Tab {
             syncFailed = syncFailed,
             isAdmin = isAdmin,
             onClickAdmin = { navigator.push(AdminScreen()) },
+            onClickReleaseCalendar = { navigator.push(ReleaseCalendarScreen()) },
+            wrappedYear = remember {
+                val today = WrappedSeason.today()
+                WrappedSeason.yearFor(today).takeIf { WrappedSeason.isInSeason(today) }
+            },
+            onClickWrapped = { navigator.push(WrappedScreen()) },
             onClickSettings = { navigator.push(SettingsScreen()) },
             onClickAbout = { navigator.push(SettingsScreen(SettingsScreen.Destination.About)) },
         )
@@ -164,6 +178,7 @@ class MoreViewModel(
     private val downloadManager: DownloadManager,
     adminRepository: AdminRepository,
     cloudSync: CloudSync,
+    updateErrorStore: UpdateErrorStore,
     preferences: BasePreferences,
 ) : ViewModel() {
 
@@ -172,6 +187,10 @@ class MoreViewModel(
 
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
+
+    val updateErrorCount: StateFlow<Int> = updateErrorStore.errors
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
 
     val isAdmin: StateFlow<Boolean> = adminRepository.isAdmin
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)

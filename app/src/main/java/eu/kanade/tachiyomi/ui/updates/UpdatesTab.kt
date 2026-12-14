@@ -57,6 +57,7 @@ data object UpdatesTab : Tab {
         val viewModel = metroViewModel<UpdatesViewModel>()
         val settingsViewModel = metroViewModel<UpdatesSettingsViewModel>()
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val isUpdatingLibrary by viewModel.isUpdatingLibrary.collectAsStateWithLifecycle()
 
         UpdateScreen(
             state = state,
@@ -66,11 +67,14 @@ data object UpdatesTab : Tab {
             onSelectAll = viewModel::toggleAllSelection,
             onInvertSelection = viewModel::invertSelection,
             onUpdateLibrary = viewModel::updateLibrary,
+            isUpdatingLibrary = isUpdatingLibrary,
+            onStopLibraryUpdate = viewModel::stopLibraryUpdate,
             onDownloadChapter = viewModel::downloadChapters,
             onMultiBookmarkClicked = viewModel::bookmarkUpdates,
             onMultiMarkAsReadClicked = viewModel::markUpdatesRead,
             onMultiDeleteClicked = viewModel::showConfirmDeleteChapters,
             onUpdateSelected = viewModel::toggleSelection,
+            onGroupSelected = viewModel::setGroupSelection,
             onOpenChapter = {
                 val intent = ReaderActivity.newIntent(context, it.update.mangaId, it.update.chapterId)
                 context.startActivity(intent)

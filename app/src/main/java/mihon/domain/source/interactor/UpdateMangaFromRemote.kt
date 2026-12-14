@@ -16,6 +16,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.manga.model.EditedMangaField
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.repository.MangaRepository
@@ -97,9 +98,14 @@ class UpdateMangaFromRemote(
             ""
         }
 
+        val edited = EditedMangaField.of(localManga.id, libraryPreferences.editedMangaFields.get())
+
         // if the manga isn't a favorite (or 'update titles' preference is enabled), set its title from source and update in db
         val title =
-            if (remoteTitle.isNotEmpty() && (!localManga.favorite || libraryPreferences.updateMangaTitles.get())) {
+            if (remoteTitle.isNotEmpty() &&
+                EditedMangaField.TITLE !in edited &&
+                (!localManga.favorite || libraryPreferences.updateMangaTitles.get())
+            ) {
                 remoteTitle
             } else {
                 null
@@ -127,12 +133,12 @@ class UpdateMangaFromRemote(
                 id = localManga.id,
                 title = title,
                 coverLastModified = coverLastModified,
-                author = remoteManga.author,
-                artist = remoteManga.artist,
-                description = remoteManga.description,
-                genre = remoteManga.getGenres(),
+                author = remoteManga.author.takeIf { EditedMangaField.AUTHOR !in edited },
+                artist = remoteManga.artist.takeIf { EditedMangaField.ARTIST !in edited },
+                description = remoteManga.description.takeIf { EditedMangaField.DESCRIPTION !in edited },
+                genre = remoteManga.getGenres().takeIf { EditedMangaField.GENRE !in edited },
                 thumbnailUrl = thumbnailUrl,
-                status = remoteManga.status.toLong(),
+                status = remoteManga.status.toLong().takeIf { EditedMangaField.STATUS !in edited },
                 updateStrategy = remoteManga.update_strategy,
                 initialized = true,
                 memo = remoteManga.memo,

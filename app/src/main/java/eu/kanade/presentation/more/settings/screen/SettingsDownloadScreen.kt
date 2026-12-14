@@ -13,6 +13,7 @@ import androidx.compose.ui.util.fastMap
 import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
+import eu.kanade.tachiyomi.data.download.NextChaptersDownloadJob
 import mihon.app.di.appGraph
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.download.service.DownloadPreferences
@@ -186,6 +187,8 @@ object SettingsDownloadScreen : SearchableSettings {
     private fun getDownloadAheadGroup(
         downloadPreferences: DownloadPreferences,
     ): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val keepNextChaptersReady by downloadPreferences.keepNextChaptersReady.collectAsState()
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.download_ahead),
             preferenceItems = listOf(
@@ -202,6 +205,23 @@ object SettingsDownloadScreen : SearchableSettings {
                     title = stringResource(MR.strings.auto_download_while_reading),
                 ),
                 Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.download_ahead_info)),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = downloadPreferences.keepNextChaptersReady,
+                    title = stringResource(MR.strings.pref_keep_next_chapters_ready),
+                    subtitle = stringResource(MR.strings.pref_keep_next_chapters_ready_summary),
+                    onValueChanged = {
+                        NextChaptersDownloadJob.setupTask(context, enabled = it)
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = downloadPreferences.keepNextChaptersReadyCount,
+                    entries = (1..5).associateWith {
+                        pluralStringResource(MR.plurals.next_unread_chapters, count = it, it)
+                    },
+                    title = stringResource(MR.strings.pref_keep_next_chapters_ready_count),
+                    enabled = keepNextChaptersReady,
+                ),
             ),
         )
     }

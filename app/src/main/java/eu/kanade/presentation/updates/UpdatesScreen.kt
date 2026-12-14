@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CalendarMonth
+import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
 import mihon.icons.materialsymbols.rounded.Refresh
@@ -53,11 +54,14 @@ fun UpdateScreen(
     onInvertSelection: () -> Unit,
     onCalendarClicked: () -> Unit,
     onUpdateLibrary: () -> Boolean,
+    isUpdatingLibrary: Boolean,
+    onStopLibraryUpdate: () -> Unit,
     onDownloadChapter: (List<UpdatesItem>, ChapterDownloadAction) -> Unit,
     onMultiBookmarkClicked: (List<UpdatesItem>, bookmark: Boolean) -> Unit,
     onMultiMarkAsReadClicked: (List<UpdatesItem>, read: Boolean) -> Unit,
     onMultiDeleteClicked: (List<UpdatesItem>) -> Unit,
     onUpdateSelected: (UpdatesItem, Boolean, Boolean) -> Unit,
+    onGroupSelected: (List<UpdatesItem>, Boolean) -> Unit,
     onOpenChapter: (UpdatesItem) -> Unit,
     onFilterClicked: () -> Unit,
     hasActiveFilters: Boolean,
@@ -71,6 +75,8 @@ fun UpdateScreen(
             UpdatesAppBar(
                 onCalendarClicked = { onCalendarClicked() },
                 onUpdateLibrary = { onUpdateLibrary() },
+                isUpdatingLibrary = isUpdatingLibrary,
+                onStopLibraryUpdate = onStopLibraryUpdate,
                 onFilterClicked = { onFilterClicked() },
                 hasFilters = hasActiveFilters,
                 actionModeCounter = state.selected.size,
@@ -100,6 +106,7 @@ fun UpdateScreen(
             else -> {
                 val scope = rememberCoroutineScope()
                 var isRefreshing by remember { mutableStateOf(false) }
+                var expandedGroups by remember { mutableStateOf(emptySet<String>()) }
 
                 PullRefresh(
                     refreshing = isRefreshing,
@@ -122,9 +129,13 @@ fun UpdateScreen(
                         updatesLastUpdatedItem(lastUpdated)
 
                         updatesUiItems(
-                            uiModels = state.getUiModel(),
+                            uiModels = state.getUiModel(expandedGroups),
                             selectionMode = state.selectionMode,
                             onUpdateSelected = onUpdateSelected,
+                            onGroupSelected = onGroupSelected,
+                            onToggleGroup = { key ->
+                                expandedGroups = if (key in expandedGroups) expandedGroups - key else expandedGroups + key
+                            },
                             onClickCover = onClickCover,
                             onClickUpdate = onOpenChapter,
                             onDownloadChapter = onDownloadChapter,
@@ -140,6 +151,8 @@ fun UpdateScreen(
 private fun UpdatesAppBar(
     onCalendarClicked: () -> Unit,
     onUpdateLibrary: () -> Unit,
+    isUpdatingLibrary: Boolean,
+    onStopLibraryUpdate: () -> Unit,
     onFilterClicked: () -> Unit,
     hasFilters: Boolean,
     // For action mode
@@ -167,11 +180,19 @@ private fun UpdatesAppBar(
                         icon = MaterialSymbols.Rounded.CalendarMonth,
                         onClick = onCalendarClicked,
                     ),
-                    AppBar.Action(
-                        title = stringResource(MR.strings.action_update_library),
-                        icon = MaterialSymbols.Rounded.Refresh,
-                        onClick = onUpdateLibrary,
-                    ),
+                    if (isUpdatingLibrary) {
+                        AppBar.Action(
+                            title = stringResource(MR.strings.stop_library_update),
+                            icon = MaterialSymbols.Rounded.Close,
+                            onClick = onStopLibraryUpdate,
+                        )
+                    } else {
+                        AppBar.Action(
+                            title = stringResource(MR.strings.action_update_library),
+                            icon = MaterialSymbols.Rounded.Refresh,
+                            onClick = onUpdateLibrary,
+                        )
+                    },
                 ),
             )
         },
@@ -233,5 +254,6 @@ private fun UpdatesBottomBar(
 
 sealed interface UpdatesUiModel {
     data class Header(val date: LocalDate) : UpdatesUiModel
-    data class Item(val item: UpdatesItem) : UpdatesUiModel
+    data class Item(val item: UpdatesItem, val nested: Boolean = false) : UpdatesUiModel
+    data class Group(val key: String, val items: List<UpdatesItem>, val expanded: Boolean) : UpdatesUiModel
 }
