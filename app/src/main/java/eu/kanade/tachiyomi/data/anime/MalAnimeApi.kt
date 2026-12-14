@@ -179,6 +179,9 @@ class MalAnimeApi(
                 if (malId != null) put("mal_id", malId)
                 put("manga_id", mangaRemoteId)
             }
+            logcat(LogPriority.INFO) {
+                "MAL: sugestões | linked=${response["linked"]} | ${response["recommendations"]?.toString()?.length ?: 0} car."
+            }
             val recommendations = response["recommendations"] ?: return@withIOContext emptyList()
             json.decodeFromJsonElement<List<RecommendationRemote>>(recommendations).map {
                 MangaRecommendation(malId = it.malId, title = it.title, coverUrl = it.coverUrl, count = it.count)
