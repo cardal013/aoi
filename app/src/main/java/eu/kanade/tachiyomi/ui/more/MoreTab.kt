@@ -42,8 +42,11 @@ import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.more.account.AccountScreen
 import eu.kanade.tachiyomi.ui.more.admin.AdminScreen
+import eu.kanade.tachiyomi.ui.more.calendar.ReleaseCalendarScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsScreen
+import eu.kanade.tachiyomi.ui.stats.wrapped.WrappedScreen
+import eu.kanade.tachiyomi.ui.stats.wrapped.WrappedSeason
 import eu.kanade.tachiyomi.ui.tutorial.TutorialAction
 import eu.kanade.tachiyomi.ui.tutorial.TutorialTarget
 import eu.kanade.tachiyomi.util.system.DeviceUtil
@@ -151,6 +154,12 @@ data object MoreTab : Tab {
             syncFailed = syncFailed,
             isAdmin = isAdmin,
             onClickAdmin = { navigator.push(AdminScreen()) },
+            onClickReleaseCalendar = { navigator.push(ReleaseCalendarScreen()) },
+            wrappedYear = remember {
+                val today = WrappedSeason.today()
+                WrappedSeason.yearFor(today).takeIf { WrappedSeason.isInSeason(today) }
+            },
+            onClickWrapped = { navigator.push(WrappedScreen()) },
             onClickSettings = { navigator.push(SettingsScreen()) },
             onClickAbout = { navigator.push(SettingsScreen(SettingsScreen.Destination.About)) },
         )

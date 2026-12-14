@@ -23,9 +23,11 @@ import eu.kanade.tachiyomi.ui.tutorial.tutorialTarget
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredrounded.Label
+import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.CloudOff
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.NewReleases
 import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Security
@@ -57,6 +59,9 @@ fun MoreScreen(
     syncFailed: Boolean,
     isAdmin: Boolean,
     onClickAdmin: () -> Unit,
+    onClickReleaseCalendar: () -> Unit,
+    wrappedYear: Int?,
+    onClickWrapped: () -> Unit,
     onClickAbout: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -118,11 +123,29 @@ fun MoreScreen(
 
             item {
                 TextPreferenceWidget(
+                    title = stringResource(MR.strings.release_calendar),
+                    icon = MaterialSymbols.Rounded.CalendarMonth,
+                    onPreferenceClick = onClickReleaseCalendar,
+                )
+            }
+
+            item {
+                TextPreferenceWidget(
                     modifier = Modifier.tutorialTarget(TutorialTarget.Backup),
                     title = stringResource(MR.strings.more_backup),
                     icon = MaterialSymbols.Rounded.Storage,
                     onPreferenceClick = onClickBackup,
                 )
+            }
+
+            if (wrappedYear != null) {
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.wrapped_title, wrappedYear),
+                        icon = MaterialSymbols.Rounded.NewReleases,
+                        onPreferenceClick = onClickWrapped,
+                    )
+                }
             }
 
             item { HorizontalDivider() }
