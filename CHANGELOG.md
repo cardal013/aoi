@@ -14,6 +14,24 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 Changes made by Aoi on top of Mihon. The Mihon history follows below, unchanged.
 
+## [Aoi v0.44.0] - 2026-12-14
+### Added
+- *Release calendar* in More: when the manga in *Reading* are expected to get new chapters (month and agenda)
+- *Aoi Wrapped*: your reading year (December and January)
+- Option to download the next chapters of what you're reading over Wi-Fi (off by default)
+- *Update errors* in More: manga that failed in the last library update, grouped by error, with what to do and buttons to retry, open in WebView or migrate. The error notification opens it
+- *Delete downloads not in library* in Data and storage
+- *Edit info* in the manga menu: title, author, artist, status, genres and description. What you edit stays when the source updates the manga; *Reset* brings back the source's info
+- Chapters grouped by volume when the source puts the volume in the chapter names (tap a volume to fold it, long press to select it)
+- Global search and migration search show how many different chapters each result has
+- Extensions update automatically when the app opens (Settings → Browse)
+- *Stop update* button in Updates while the library is updating
+
+### Improved
+- Updates: several chapters of the same manga on the same day are in one row
+- Downloads continue by themselves when the network comes back
+- Fixes brought from Mihon: downloads, WebView and Cloudflare, crashes on some Samsung phones and when installing extensions, confirm before removing from library
+
 ## [Aoi v0.41.0] - 2026-11-30
 ### Added
 - Library selection mode: *Move to* button on the top bar (right side) to move the selected manga to *Reading*, *Completed*, *Dropped* or *Plan to Read* in two taps. *Set categories* on the bottom bar stays
