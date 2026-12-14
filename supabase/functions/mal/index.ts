@@ -16,7 +16,6 @@
 //     manga_add    -> com o sync ligado, põe no MAL um manga acrescentado pelo site (mal_id, status)
 //     manga_bind   -> cria na cloud um manga acrescentado pelo site, já com a extensão (ver manga_list.ts)
 //     mangadex_find -> { id } da MangaDex de um manga do MAL (mal_id, titles)
-//     manga_recommendations -> { linked, recommendations } (mal_id ou manga_id da cloud)
 //
 // Deploy com --no-verify-jwt (o callback chega sem JWT). As ações POST validam o JWT no código.
 // Secrets: MAL_CLIENT_ID e MAL_CLIENT_SECRET.
@@ -26,7 +25,6 @@ import { createServiceClient, getCallerUser } from "../_shared/supabase.ts"
 import { disconnect, getConnectionStatus, handleCallback, startLogin } from "./oauth.ts"
 import { removeEntry, searchAnime, syncList, updateEntry } from "./anime_list.ts"
 import { addMangaToMal, bindManga, findOnMangaDex, searchManga, syncManga } from "./manga_list.ts"
-import { getMangaRecommendations } from "./recommendations.ts"
 
 /** Corre a ação pedida pela app ou pelo site, já com a conta validada. */
 async function runAction(req: Request): Promise<unknown> {
@@ -59,8 +57,6 @@ async function runAction(req: Request): Promise<unknown> {
       return await bindManga(service, caller.id, body)
     case "mangadex_find":
       return await findOnMangaDex(body)
-    case "manga_recommendations":
-      return await getMangaRecommendations(service, caller.id, body)
     default:
       throw new HttpError(400, "unknown_action")
   }

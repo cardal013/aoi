@@ -55,7 +55,6 @@ class LibraryPreferences(
             DEVICE_ONLY_ON_WIFI,
         ),
     )
-
     // Aoi: por defeito o update automático também não salta mangas (no Mihon saltava os que têm capítulos por ler,
     // os não começados, os acabados e os fora do período de lançamento)
     val autoUpdateMangaRestrictions: Preference<Set<String>> = preferenceStore.getStringSet(
@@ -64,8 +63,6 @@ class LibraryPreferences(
     )
 
     val autoUpdateMetadata: Preference<Boolean> = preferenceStore.getBoolean("auto_update_metadata", false)
-
-    val suggestWhatToReadNext: Preference<Boolean> = preferenceStore.getBoolean("suggest_what_to_read_next", false)
 
     val showContinueReadingButton: Preference<Boolean> = preferenceStore.getBoolean(
         "display_continue_reading_button_v2",

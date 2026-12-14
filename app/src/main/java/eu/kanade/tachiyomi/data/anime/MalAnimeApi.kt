@@ -20,7 +20,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import logcat.LogPriority
@@ -165,36 +164,6 @@ class MalAnimeApi(
         }
         decodeSendResult(response)
     }
-
-    /** Sugestão do MAL para ler a seguir: quem gostou deste manga também gostou de [title]. */
-    data class MangaRecommendation(val malId: Long, val title: String, val coverUrl: String?, val count: Int)
-
-    /**
-     * Sugestões do MAL para um manga, pelo [malId] do tracker ou pela ligação na cloud ([mangaRemoteId]).
-     * Vazio se o manga não está ligado ao MAL.
-     */
-    suspend fun mangaRecommendations(malId: Long?, mangaRemoteId: String): List<MangaRecommendation> =
-        withIOContext {
-            val response = callFunction("manga_recommendations") {
-                if (malId != null) put("mal_id", malId)
-                put("manga_id", mangaRemoteId)
-            }
-            logcat(LogPriority.INFO) {
-                "MAL: sugestões | linked=${response["linked"]} | ${response["recommendations"]?.toString()?.length ?: 0} car."
-            }
-            val recommendations = response["recommendations"] ?: return@withIOContext emptyList()
-            json.decodeFromJsonElement<List<RecommendationRemote>>(recommendations).map {
-                MangaRecommendation(malId = it.malId, title = it.title, coverUrl = it.coverUrl, count = it.count)
-            }
-        }
-
-    @Serializable
-    private data class RecommendationRemote(
-        @SerialName("mal_id") val malId: Long,
-        val title: String,
-        @SerialName("cover_url") val coverUrl: String? = null,
-        val count: Int = 0,
-    )
 
     /** Envia a remoção de um anime. */
     suspend fun sendRemove(malId: Long): SendResult = withIOContext {

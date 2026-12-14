@@ -757,12 +757,6 @@
     <string name="pref_download_new_categories_details">Entries in excluded categories will not be downloaded even if they are also in included categories.</string>
     <string name="download_ahead">Download ahead</string>
     <string name="auto_download_while_reading">Auto download while reading</string>
-    <string name="pref_suggest_what_to_read_next">Suggest what to read next</string>
-    <string name="pref_suggest_what_to_read_next_summary">When you move a manga to Completed, shows what MyAnimeList readers who liked it also liked. Only for manga linked to MyAnimeList</string>
-    <string name="what_to_read_next_title">You finished %1$s 🎉</string>
-    <string name="what_to_read_next_subtitle">Readers on MyAnimeList who liked it also liked:</string>
-    <string name="what_to_read_next_count">%1$d recs</string>
-    <string name="what_to_read_next_turn_off">Turn off in Settings → Library</string>
     <string name="pref_keep_next_chapters_ready">Keep next chapters downloaded</string>
     <string name="pref_keep_next_chapters_ready_summary">On Wi-Fi, downloads the next unread chapters of every manga in Reading</string>
     <string name="pref_keep_next_chapters_ready_count">Chapters to keep ready</string>
