@@ -156,6 +156,14 @@
     <string name="cloud_sync_local_only_remove">Remove here</string>
     <string name="cloud_sync_local_only_keep">Keep and upload</string>
 
+    <!-- Aoi: melhorias tiradas das críticas ao Mihon -->
+    <string name="pref_delete_downloads_outside_library">Delete downloads not in library</string>
+    <string name="pref_delete_downloads_outside_library_summary">Chapters still downloaded from manga you removed from the library</string>
+    <string name="downloads_outside_library_searching">Looking for downloads…</string>
+    <string name="downloads_outside_library_none">No downloads outside the library</string>
+    <string name="downloads_outside_library_title">%1$d manga not in library</string>
+    <string name="downloads_outside_library_deleted">Deleted downloads of %1$d manga</string>
+
     <!-- Aoi: backup no More -->
     <string name="more_admin">Admin</string>
     <string name="more_backup">Backup</string>

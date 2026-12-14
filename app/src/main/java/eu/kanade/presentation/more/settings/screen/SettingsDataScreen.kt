@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -36,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -49,6 +53,7 @@ import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
+import eu.kanade.tachiyomi.data.download.DownloadsOutsideLibrary
 import eu.kanade.tachiyomi.data.export.LibraryExporter
 import eu.kanade.tachiyomi.data.export.LibraryExporter.ExportOptions
 import eu.kanade.tachiyomi.util.system.DeviceUtil
@@ -283,6 +288,24 @@ object SettingsDataScreen : SearchableSettings {
         var cacheReadableSizeSema by remember { mutableIntStateOf(0) }
         val cacheReadableSize = remember(cacheReadableSizeSema) { chapterCache.readableSize }
 
+        val downloadsOutsideLibrary = remember { context.appGraph.downloadsOutsideLibrary }
+        var foldersOutsideLibrary by remember { mutableStateOf<List<DownloadsOutsideLibrary.MangaFolder>?>(null) }
+        foldersOutsideLibrary?.let { folders ->
+            DownloadsOutsideLibraryDialog(
+                folders = folders,
+                onConfirm = {
+                    foldersOutsideLibrary = null
+                    scope.launchNonCancellable {
+                        val deleted = downloadsOutsideLibrary.delete(folders)
+                        withUIContext {
+                            context.toast(context.stringResource(MR.strings.downloads_outside_library_deleted, deleted))
+                        }
+                    }
+                },
+                onDismissRequest = { foldersOutsideLibrary = null },
+            )
+        }
+
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_storage_usage),
             preferenceItems = listOf(
@@ -320,7 +343,50 @@ object SettingsDataScreen : SearchableSettings {
                     preference = libraryPreferences.autoClearChapterCache,
                     title = stringResource(MR.strings.pref_auto_clear_chapter_cache),
                 ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.pref_delete_downloads_outside_library),
+                    subtitle = stringResource(MR.strings.pref_delete_downloads_outside_library_summary),
+                    onClick = {
+                        context.toast(MR.strings.downloads_outside_library_searching)
+                        scope.launch {
+                            val folders = downloadsOutsideLibrary.find()
+                            if (folders.isEmpty()) {
+                                context.toast(MR.strings.downloads_outside_library_none)
+                            } else {
+                                foldersOutsideLibrary = folders
+                            }
+                        }
+                    },
+                ),
             ),
+        )
+    }
+
+    @Composable
+    private fun DownloadsOutsideLibraryDialog(
+        folders: List<DownloadsOutsideLibrary.MangaFolder>,
+        onConfirm: () -> Unit,
+        onDismissRequest: () -> Unit,
+    ) {
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            title = { Text(stringResource(MR.strings.downloads_outside_library_title, folders.size)) },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    items(folders) { folder ->
+                        Text(
+                            text = "${folder.mangaName} · ${folder.sourceName}",
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirm) { Text(stringResource(MR.strings.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissRequest) { Text(stringResource(MR.strings.action_cancel)) }
+            },
         )
     }
 
