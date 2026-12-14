@@ -215,6 +215,7 @@ private fun ColumnScope.MangaOfTheYearPage(state: WrappedState.Ready) {
         text = state.topManga.title,
         color = CardText,
         fontSize = 26.sp,
+        lineHeight = 32.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
@@ -264,6 +265,7 @@ private fun BestDayPage(stats: WrappedStats) {
         text = stats.bestWeekday.englishName() + "s",
         color = CardText,
         fontSize = 52.sp,
+        lineHeight = 60.sp,
         fontWeight = FontWeight.Black,
     )
     SmallLabel(stringResource(MR.strings.wrapped_usual_hour, stats.usualHour))
@@ -293,6 +295,7 @@ private fun ColumnScope.SummaryPage(state: WrappedState.Ready, layer: GraphicsLa
             text = stringResource(MR.strings.wrapped_title, stats.year),
             color = CardText,
             fontSize = 28.sp,
+            lineHeight = 34.sp,
             fontWeight = FontWeight.Black,
         )
         Spacer(Modifier.height(20.dp))
@@ -385,12 +388,12 @@ private fun SmallLabel(text: String) {
 
 @Composable
 private fun MediumText(text: String) {
-    Text(text = text, color = CardText, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+    Text(text = text, color = CardText, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
 private fun BigNumber(text: String) {
-    Text(text = text, color = CardText, fontSize = 72.sp, fontWeight = FontWeight.Black)
+    Text(text = text, color = CardText, fontSize = 72.sp, lineHeight = 80.sp, fontWeight = FontWeight.Black)
 }
 
 private fun Month.englishName(): String = toJavaMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH)
