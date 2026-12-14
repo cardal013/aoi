@@ -14,7 +14,6 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
-import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.updates.UpdatesUiModel
@@ -408,6 +407,11 @@ class UpdatesViewModel(
         selectedChapterIds.update { newSelection }
     }
 
+    fun setGroupSelection(items: List<UpdatesItem>, selected: Boolean) {
+        val ids = items.map { it.update.chapterId }.toSet()
+        selectedChapterIds.update { if (selected) it + ids else it - ids }
+    }
+
     fun toggleAllSelection(selected: Boolean) {
         val ids = if (selected) state.value.items.map { it.update.chapterId }.toSet() else emptySet()
         selectedChapterIds.update { ids }
@@ -486,17 +490,23 @@ class UpdatesViewModel(
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
 
-        fun getUiModel(): List<UpdatesUiModel> {
+        // Vários capítulos do mesmo manga no mesmo dia ficam numa só linha, que abre ao tocar
+        fun getUiModel(expandedGroups: Set<String>): List<UpdatesUiModel> {
             return items
-                .map { UpdatesUiModel.Item(it) }
-                .insertSeparators { before, after ->
-                    val beforeDate = before?.item?.update?.dateFetch?.toLocalDate()
-                    val afterDate = after?.item?.update?.dateFetch?.toLocalDate()
-                    when {
-                        beforeDate != afterDate && afterDate != null -> UpdatesUiModel.Header(afterDate)
-                        // Return null to avoid adding a separator between two items.
-                        else -> null
+                .groupBy { it.update.dateFetch.toLocalDate() }
+                .flatMap { (date, itemsOfDay) ->
+                    val rows = itemsOfDay.groupBy { it.update.mangaId }.values.flatMap { itemsOfManga ->
+                        if (itemsOfManga.size < MIN_CHAPTERS_TO_GROUP) {
+                            itemsOfManga.map { UpdatesUiModel.Item(it) }
+                        } else {
+                            val key = "$date-${itemsOfManga.first().update.mangaId}"
+                            val expanded = key in expandedGroups
+                            val group = UpdatesUiModel.Group(key = key, items = itemsOfManga, expanded = expanded)
+                            val chapters = if (expanded) itemsOfManga.map { UpdatesUiModel.Item(it, nested = true) } else emptyList()
+                            listOf(group) + chapters
+                        }
                     }
+                    listOf(UpdatesUiModel.Header(date)) + rows
                 }
         }
     }
@@ -511,6 +521,8 @@ class UpdatesViewModel(
         data class LibraryUpdateTriggered(val started: Boolean) : Event
     }
 }
+
+private const val MIN_CHAPTERS_TO_GROUP = 2
 
 private fun TriState.toBooleanOrNull(): Boolean? {
     return when (this) {

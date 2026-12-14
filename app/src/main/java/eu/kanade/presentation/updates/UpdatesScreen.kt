@@ -58,6 +58,7 @@ fun UpdateScreen(
     onMultiMarkAsReadClicked: (List<UpdatesItem>, read: Boolean) -> Unit,
     onMultiDeleteClicked: (List<UpdatesItem>) -> Unit,
     onUpdateSelected: (UpdatesItem, Boolean, Boolean) -> Unit,
+    onGroupSelected: (List<UpdatesItem>, Boolean) -> Unit,
     onOpenChapter: (UpdatesItem) -> Unit,
     onFilterClicked: () -> Unit,
     hasActiveFilters: Boolean,
@@ -100,6 +101,7 @@ fun UpdateScreen(
             else -> {
                 val scope = rememberCoroutineScope()
                 var isRefreshing by remember { mutableStateOf(false) }
+                var expandedGroups by remember { mutableStateOf(emptySet<String>()) }
 
                 PullRefresh(
                     refreshing = isRefreshing,
@@ -122,9 +124,13 @@ fun UpdateScreen(
                         updatesLastUpdatedItem(lastUpdated)
 
                         updatesUiItems(
-                            uiModels = state.getUiModel(),
+                            uiModels = state.getUiModel(expandedGroups),
                             selectionMode = state.selectionMode,
                             onUpdateSelected = onUpdateSelected,
+                            onGroupSelected = onGroupSelected,
+                            onToggleGroup = { key ->
+                                expandedGroups = if (key in expandedGroups) expandedGroups - key else expandedGroups + key
+                            },
                             onClickCover = onClickCover,
                             onClickUpdate = onOpenChapter,
                             onDownloadChapter = onDownloadChapter,
@@ -233,5 +239,6 @@ private fun UpdatesBottomBar(
 
 sealed interface UpdatesUiModel {
     data class Header(val date: LocalDate) : UpdatesUiModel
-    data class Item(val item: UpdatesItem) : UpdatesUiModel
+    data class Item(val item: UpdatesItem, val nested: Boolean = false) : UpdatesUiModel
+    data class Group(val key: String, val items: List<UpdatesItem>, val expanded: Boolean) : UpdatesUiModel
 }
