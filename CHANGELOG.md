@@ -14,6 +14,13 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 Changes made by Aoi on top of Mihon. The Mihon history follows below, unchanged.
 
+## [Aoi v0.44.1] - 2026-12-16
+### Fixed
+- 1Manga.co, MangaHub and MangaFire sometimes didn't load when the app opened and looked as if they weren't installed
+- Automatic extension updates stopped after the first extension. Now they all update, one after another
+- The app no longer asks to update the same extension every time it opens: if an update fails or you cancel it, it waits for the next version (you can still update it in Browse)
+- If the new version of an extension is signed with a different key, the app now tells you to uninstall it and install it again
+
 ## [Aoi v0.44.0] - 2026-12-14
 ### Added
 - *Release calendar* in More: when the manga in *Reading* are expected to get new chapters (month and agenda)
