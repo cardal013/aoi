@@ -13,6 +13,7 @@ import tachiyomi.core.common.preference.PreferenceStore
 import uy.kohesive.injekt.api.InjektModule
 import uy.kohesive.injekt.api.InjektRegistrar
 import uy.kohesive.injekt.api.addSingleton
+import uy.kohesive.injekt.api.addSingletonFactory
 
 @Inject
 class MetroInteropModule(
@@ -26,7 +27,8 @@ class MetroInteropModule(
     private val preferenceStore: PreferenceStore,
     private val trackPreferences: TrackPreferences,
 
-    private val extensionManager: ExtensionManager,
+    // Lazy: criar o ExtensionManager já põe as extensões a carregar, e elas precisam do Injekt pronto
+    private val extensionManager: Lazy<ExtensionManager>,
 
     private val coverCache: CoverCache,
 ) : InjektModule {
@@ -42,7 +44,7 @@ class MetroInteropModule(
         addSingleton(preferenceStore)
         addSingleton(trackPreferences)
 
-        addSingleton(extensionManager)
+        addSingletonFactory { extensionManager.value }
 
         addSingleton(coverCache)
     }

@@ -23,6 +23,9 @@ abstract class Installer(private val service: Service) {
 
     private val extensionManager: ExtensionManager by injectLazy()
 
+    // Com o id do último pedido, o serviço não se desliga se já vier outra instalação a caminho
+    var lastStartId = -1
+
     private var waitingInstall = AtomicReference<Entry?>(null)
     private val queue = Collections.synchronizedList(mutableListOf<Entry>())
 
@@ -99,7 +102,7 @@ abstract class Installer(private val service: Service) {
             return
         }
         if (queue.isEmpty()) {
-            service.stopSelf()
+            service.stopSelf(lastStartId)
             return
         }
         val nextEntry = queue.first()
@@ -117,7 +120,9 @@ abstract class Installer(private val service: Service) {
         LocalBroadcastManager.getInstance(service).unregisterReceiver(cancelReceiver)
         queue.forEach { extensionManager.updateInstallStep(it.downloadId, InstallStep.Error) }
         queue.clear()
-        waitingInstall.store(null)
+        waitingInstall.exchange(null)?.let {
+            extensionManager.updateInstallStep(it.downloadId, InstallStep.Error)
+        }
     }
 
     protected fun getActiveEntry(): Entry? = waitingInstall.load()

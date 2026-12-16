@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.util
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import dev.zacsweers.metro.Inject
@@ -12,6 +13,7 @@ import eu.kanade.tachiyomi.extension.model.InstallStep
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,7 +25,10 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.i18n.MR
 import java.io.File
 
 /**
@@ -57,6 +62,7 @@ class ExtensionInstaller(
         url: String,
         extension: Extension,
         isUpdateForPrivatelyInstalled: Boolean = false,
+        onInstalling: () -> Unit = {},
     ): Flow<InstallStep> {
         val downloadId = extension.pkgName.hashCode().toLong()
         cancelInstall(extension.pkgName)
@@ -78,6 +84,19 @@ class ExtensionInstaller(
                     tmpFile.outputStream().use { output ->
                         input.copyTo(output)
                     }
+                }
+
+                onInstalling()
+                if (ExtensionLoader.hasDifferentSignature(context, tmpFile)) {
+                    tmpFile.delete()
+                    withUIContext {
+                        context.toast(
+                            context.stringResource(MR.strings.ext_different_signature, extension.name),
+                            Toast.LENGTH_LONG,
+                        )
+                    }
+                    step.value = InstallStep.Error
+                    return@launch
                 }
 
                 step.value = InstallStep.Installing

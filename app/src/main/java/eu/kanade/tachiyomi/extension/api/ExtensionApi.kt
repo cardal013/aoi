@@ -23,6 +23,8 @@ class ExtensionApi(
         return withIOContext { repository.fetchExtensions() }
     }
 
+    suspend fun refreshStores() = updateExtensionStores()
+
     suspend fun checkForUpdates(context: Context) {
         updateExtensionStores()
 

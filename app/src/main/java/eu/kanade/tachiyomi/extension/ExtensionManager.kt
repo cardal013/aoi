@@ -25,13 +25,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.model.StubSource
@@ -251,23 +252,47 @@ class ExtensionManager(
      *
      * @param extension The extension to be updated.
      */
-    fun updateExtension(extension: Extension.Installed): Flow<InstallStep> {
+    fun updateExtension(extension: Extension.Installed, onInstalling: () -> Unit = {}): Flow<InstallStep> {
         val availableExt = availableExtensionMapFlow.value[extension.pkgName] ?: return emptyFlow()
         val isUpdateForPrivatelyInstalled = !extension.isShared
-        return installer.downloadAndInstall(availableExt.apkUrl, availableExt, isUpdateForPrivatelyInstalled)
+        return installer.downloadAndInstall(
+            availableExt.apkUrl,
+            availableExt,
+            isUpdateForPrivatelyInstalled,
+            onInstalling,
+        )
     }
 
     // Uma de cada vez: o instalador do Android só trata de uma sessão a pedir confirmação
     suspend fun updateAllExtensions() {
+        initialized.await()
+        api.refreshStores()
         findAvailableExtensions(showErrors = false)
-        installedExtensionMapFlow.value.values
+
+        val available = availableExtensionMapFlow.value
+        if (available.isEmpty()) return
+
+        val pending = installedExtensionMapFlow.value.values
             .filter { it.hasUpdate }
-            .forEach { extension ->
-                updateExtension(extension)
+            .mapNotNull { extension -> available[extension.pkgName]?.let { extension to it.updateKey() } }
+        val failed = preferences.failedExtensionUpdates.get() intersect pending.map { it.second }.toSet()
+        preferences.failedExtensionUpdates.set(failed)
+
+        pending
+            .filterNot { (_, key) -> key in failed }
+            .forEach { (extension, key) ->
+                var installing = false
+                val lastStep = updateExtension(extension) { installing = true }
                     .catch { logcat(LogPriority.ERROR, it) { "Não deu para atualizar ${extension.pkgName}" } }
-                    .collect()
+                    .firstOrNull { it.isCompleted() }
+                // Se falhou ou foi recusada, só volta a tentar sozinho numa versão nova. Sem rede nem chega a instalar
+                if (installing && lastStep != InstallStep.Installed) {
+                    preferences.failedExtensionUpdates.getAndSet { it + key }
+                }
             }
     }
+
+    private fun Extension.Available.updateKey() = "$pkgName:$versionCode:$libVersion"
 
     fun cancelInstallUpdateExtension(extension: Extension) {
         installer.cancelInstall(extension.pkgName)

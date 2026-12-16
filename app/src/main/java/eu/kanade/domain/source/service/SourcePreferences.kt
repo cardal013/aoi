@@ -61,6 +61,11 @@ class SourcePreferences(
 
     val autoUpdateExtensions: Preference<Boolean> = preferenceStore.getBoolean("auto_update_extensions", true)
 
+    val failedExtensionUpdates: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("failed_extension_updates"),
+        emptySet(),
+    )
+
     val extensionRepoImportPromptShown: Preference<Boolean> = preferenceStore.getBoolean(
         "extension_repo_import_prompt_shown",
         false,

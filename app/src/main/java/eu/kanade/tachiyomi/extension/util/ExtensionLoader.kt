@@ -102,6 +102,17 @@ internal object ExtensionLoader {
         }
     }
 
+    /**
+     * O Android recusa atualizar uma extensão com um APK assinado por outra chave (ex.: veio de outro repositório).
+     */
+    fun hasDifferentSignature(context: Context, file: File): Boolean {
+        val update = context.packageManager.getPackageArchiveInfo(file.absolutePath, PACKAGE_FLAGS) ?: return false
+        val current = getExtensionPackageInfoFromPkgName(context, update.packageName) ?: return false
+        val updateSignatures = getSignatures(update).orEmpty()
+        val currentSignatures = getSignatures(current).orEmpty()
+        return updateSignatures.isNotEmpty() && !updateSignatures.containsAll(currentSignatures)
+    }
+
     fun uninstallPrivateExtension(context: Context, pkgName: String) {
         File(getPrivateExtensionDir(context), "$pkgName.$PRIVATE_EXTENSION_EXTENSION").delete()
     }

@@ -55,7 +55,6 @@ import logcat.AndroidLogcatLogger
 import logcat.LogPriority
 import logcat.LogcatLogger
 import mihon.app.di.AppGraph
-import mihon.app.di.injekt.MetroInteropModule
 import mihon.core.metro.GraphProvider
 import mihon.core.migration.Migration
 import mihon.core.migration.Migrator
@@ -96,8 +95,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     @Inject private lateinit var widgetManager: WidgetManager
 
-    @Inject private lateinit var injektMetroInteropModule: MetroInteropModule
-
     @Inject private lateinit var migrations: Set<Migration>
 
     @Inject private lateinit var cloudSync: CloudSync
@@ -115,8 +112,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             if (packageName != process) WebView.setDataDirectorySuffix(process)
         }
 
-        graph.inject(this)
+        // Antes do inject, que cria o ExtensionManager
         setupInjekt()
+        graph.inject(this)
 
         TelemetryConfig.init(applicationContext)
 
@@ -201,7 +199,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         patchInjekt()
         Injekt.addSingleton<Application>(this)
         Injekt.addSingleton<Context>(this)
-        Injekt.importModule(injektMetroInteropModule)
+        Injekt.importModule(graph.metroInteropModule)
     }
 
     private fun initializeMigrator() {

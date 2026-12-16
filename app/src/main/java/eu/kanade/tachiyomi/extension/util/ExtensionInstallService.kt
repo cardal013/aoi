@@ -55,6 +55,7 @@ class ExtensionInstallService : Service() {
                 }
             }
         }
+        installer!!.lastStartId = startId
         installer!!.addToQueue(id, uri)
         return START_NOT_STICKY
     }
