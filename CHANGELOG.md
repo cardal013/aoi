@@ -14,6 +14,11 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 Changes made by Aoi on top of Mihon. The Mihon history follows below, unchanged.
 
+## [Aoi v0.46.1] - 2026-12-25
+### Changed
+- The app preview in recent apps is now black while the *Hidden* tab is open or you're reading a hidden manga
+  - On Android 12 and older, this also blocks screenshots while *Hidden* is open
+
 ## [Aoi v0.46.0] - 2026-12-25
 ### Added
 - *Hidden* is now saved in your account: hide a manga on one phone and it's hidden on your other phones too
