@@ -41,6 +41,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.cheonjaeung.compose.grid.SimpleGridCells
 import com.cheonjaeung.compose.grid.VerticalGrid
+import dev.icerock.moko.resources.StringResource
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.manga.components.MangaCover
@@ -58,6 +59,7 @@ import kotlinx.datetime.plusMonth
 import kotlinx.datetime.toJavaDayOfWeek
 import kotlinx.datetime.toJavaMonth
 import mihon.feature.upcoming.components.calendar.CalenderHeader
+import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -225,7 +227,7 @@ private fun LazyListScope.monthView(
     items(releasesOnSelectedDay, key = { "month-${it.manga.id}" }) { manga ->
         CalendarMangaItem(manga = manga, onClick = { onClickManga(manga.manga.id) })
     }
-    item { NoPatternNote(state) }
+    item { Column { MangaOutsideCalendar(state) } }
 }
 
 private fun LazyListScope.agendaView(
@@ -252,7 +254,7 @@ private fun LazyListScope.agendaView(
             CalendarMangaItem(manga = manga, onClick = { onClickManga(manga.manga.id) })
         }
     }
-    item { NoPatternNote(state) }
+    item { Column { MangaOutsideCalendar(state) } }
 }
 
 @Composable
@@ -422,7 +424,7 @@ private fun CalendarMangaItem(manga: CalendarManga, onClick: () -> Unit) {
 
 @Composable
 private fun RhythmChip(prediction: ReleasePrediction) {
-    val weekday = prediction.lastRelease.dayOfWeek.toJavaDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+    val weekday = prediction.rhythmStart.dayOfWeek.toJavaDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH)
     val text = when {
         prediction.rhythm == ReleaseRhythm.APPROXIMATE ->
             stringResource(MR.strings.release_calendar_about_every_days, prediction.intervalDays)
@@ -444,13 +446,16 @@ private fun RhythmChip(prediction: ReleasePrediction) {
 }
 
 @Composable
-private fun NoPatternNote(state: ReleaseCalendarViewModel.State) {
-    if (state.mangaWithoutPattern.isEmpty()) return
+private fun MangaOutsideCalendar(state: ReleaseCalendarViewModel.State) {
+    MangaNote(MR.strings.release_calendar_no_pattern, state.mangaWithoutPattern)
+    MangaNote(MR.strings.release_calendar_paused, state.pausedManga)
+}
+
+@Composable
+private fun MangaNote(text: StringResource, manga: List<Manga>) {
+    if (manga.isEmpty()) return
     Text(
-        text = stringResource(
-            MR.strings.release_calendar_no_pattern,
-            state.mangaWithoutPattern.joinToString { it.title },
-        ),
+        text = stringResource(text, manga.joinToString { it.title }),
         modifier = Modifier.padding(
             start = MaterialTheme.padding.medium,
             end = MaterialTheme.padding.medium,

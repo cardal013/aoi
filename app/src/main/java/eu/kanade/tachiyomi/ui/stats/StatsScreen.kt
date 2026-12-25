@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.ui.stats
 
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -12,8 +10,6 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.stats.StatsScreenContent
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.ui.stats.wrapped.WrappedScreen
-import eu.kanade.tachiyomi.ui.stats.wrapped.WrappedSeason
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -33,16 +29,6 @@ class StatsScreen : Screen() {
                 AppBar(
                     title = stringResource(MR.strings.label_stats),
                     navigateUp = navigator::pop,
-                    actions = {
-                        TextButton(onClick = { navigator.push(WrappedScreen()) }) {
-                            Text(
-                                stringResource(
-                                    MR.strings.wrapped_title,
-                                    WrappedSeason.yearFor(WrappedSeason.today()),
-                                ),
-                            )
-                        }
-                    },
                     scrollBehavior = scrollBehavior,
                 )
             },

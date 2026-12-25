@@ -93,9 +93,67 @@ class ReleasePredictorTest {
     }
 
     @Test
+    fun `uma semana de pausa nao tira o manga semanal do calendario`() {
+        val releases = listOf(
+            LocalDate(2026, 9, 6),
+            LocalDate(2026, 8, 30),
+            LocalDate(2026, 8, 23),
+            LocalDate(2026, 8, 9),
+            LocalDate(2026, 8, 2),
+            LocalDate(2026, 7, 26),
+        )
+
+        val prediction = ReleasePredictor.predict(releases, LocalDate(2026, 9, 9)).shouldNotBeNull()
+
+        prediction.rhythm shouldBe ReleaseRhythm.EXACT
+        prediction.nextReleaseFrom(LocalDate(2026, 9, 9)) shouldBe LocalDate(2026, 9, 13)
+    }
+
+    @Test
+    fun `capitulo fora do dia habitual nao muda o dia da semana`() {
+        val releases = listOf(
+            LocalDate(2026, 12, 8),
+            LocalDate(2026, 11, 30),
+            LocalDate(2026, 11, 23),
+            LocalDate(2026, 11, 16),
+        )
+
+        val prediction = ReleasePredictor.predict(releases, today).shouldNotBeNull()
+
+        prediction.nextReleaseFrom(today) shouldBe today
+    }
+
+    @Test
+    fun `manga mensal atrasado espera-se hoje`() {
+        val releases = listOf(
+            LocalDate(2026, 11, 12),
+            LocalDate(2026, 10, 13),
+            LocalDate(2026, 9, 13),
+            LocalDate(2026, 8, 14),
+        )
+
+        val prediction = ReleasePredictor.predict(releases, today).shouldNotBeNull()
+
+        prediction.intervalDays shouldBe 30
+        prediction.nextReleaseFrom(today) shouldBe today
+    }
+
+    @Test
+    fun `manga sem capitulos ha muito tempo conta como parado`() {
+        val releases = listOf(
+            LocalDate(2026, 11, 1),
+            LocalDate(2026, 10, 25),
+            LocalDate(2026, 10, 18),
+        )
+
+        ReleasePredictor.isPaused(releases, today) shouldBe true
+        ReleasePredictor.isPaused(releases, LocalDate(2026, 11, 10)) shouldBe false
+    }
+
+    @Test
     fun `lista de lancamentos de um mes`() {
         val prediction = ReleasePrediction(
-            lastRelease = LocalDate(2026, 12, 7),
+            rhythmStart = LocalDate(2026, 12, 7),
             intervalDays = 7,
             rhythm = ReleaseRhythm.EXACT,
         )

@@ -8,6 +8,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +20,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.yearMonth
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
+import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.ReadingStatus
@@ -77,14 +79,15 @@ class ReleaseCalendarViewModel(
 
         val withPattern = mutableListOf<CalendarManga>()
         val withoutPattern = mutableListOf<Manga>()
+        val paused = mutableListOf<Manga>()
 
         readingManga.forEach { manga ->
             val chapters = getChaptersByMangaId.await(manga.id)
-            val releaseDates = chapters
-                .filter { it.dateUpload > 0 }
-                .map { it.dateUpload.toLocalDate() }
+            val releaseDates = releaseDatesOf(chapters)
             val prediction = ReleasePredictor.predict(releaseDates, today)
-            if (prediction == null) {
+            if (manga.hasEnded() || ReleasePredictor.isPaused(releaseDates, today)) {
+                paused.add(manga)
+            } else if (prediction == null) {
                 withoutPattern.add(manga)
             } else {
                 val lastChapterNumber = chapters.filter { it.isRecognizedNumber }.maxOfOrNull { it.chapterNumber }
@@ -103,6 +106,7 @@ class ReleaseCalendarViewModel(
                 isLoading = false,
                 mangaWithPattern = withPattern.sortedBy { manga -> manga.manga.title },
                 mangaWithoutPattern = withoutPattern.sortedBy { manga -> manga.title },
+                pausedManga = paused.sortedBy { manga -> manga.title },
             )
         }
     }
@@ -116,6 +120,7 @@ class ReleaseCalendarViewModel(
         val isLoading: Boolean = true,
         val mangaWithPattern: List<CalendarManga> = emptyList(),
         val mangaWithoutPattern: List<Manga> = emptyList(),
+        val pausedManga: List<Manga> = emptyList(),
     ) {
 
         fun releasesBetween(firstDay: LocalDate, lastDay: LocalDate): Map<LocalDate, List<CalendarManga>> {
@@ -132,6 +137,17 @@ class ReleaseCalendarViewModel(
 enum class CalendarView {
     MONTH,
     AGENDA,
+}
+
+// O mesmo capítulo pode vir de vários grupos: conta a primeira vez que saiu
+private fun releaseDatesOf(chapters: List<Chapter>): List<LocalDate> {
+    val (numbered, unnumbered) = chapters.filter { it.dateUpload > 0 }.partition { it.isRecognizedNumber }
+    val firstUploads = numbered.groupBy { it.chapterNumber }.values.map { uploads -> uploads.minOf { it.dateUpload } }
+    return (firstUploads + unnumbered.map { it.dateUpload }).map { it.toLocalDate() }
+}
+
+private fun Manga.hasEnded(): Boolean {
+    return status == SManga.COMPLETED.toLong() || status == SManga.CANCELLED.toLong()
 }
 
 private fun currentDate(): LocalDate {

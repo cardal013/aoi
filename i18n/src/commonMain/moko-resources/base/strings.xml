@@ -232,6 +232,7 @@
     <string name="release_calendar_every_days">Every %1$d days</string>
     <string name="release_calendar_about_every_days">About every %1$d days</string>
     <string name="release_calendar_no_pattern">No pattern yet (too few chapters with dates, or no regular rhythm): %1$s</string>
+    <string name="release_calendar_paused">Finished or on a break (no new chapters for a while): %1$s</string>
     <string name="more_backup_summary">Import a backup file or export your library to one.</string>
     <string name="more_backup_import">Import</string>
     <string name="more_backup_export">Export</string>
