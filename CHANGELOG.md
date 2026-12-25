@@ -14,6 +14,11 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 Changes made by Aoi on top of Mihon. The Mihon history follows below, unchanged.
 
+## [Aoi v0.45.1] - 2026-12-25
+### Changed
+- Opening the *Hidden* tab no longer turns on incognito mode. Hidden manga still stay out of History, the cloud and trackers
+  - To always block screenshots and hide the app when switching apps, set *Secure screen* to *Always* in Settings → Security and privacy
+
 ## [Aoi v0.45.0] - 2026-12-25
 ### Added
 - *Hidden* tab in the library: tap *Plan to Read* five times in a row to open it. Select manga and use *Move to* → *Hidden* to hide them, or choose *Hidden* in the status of the manga
