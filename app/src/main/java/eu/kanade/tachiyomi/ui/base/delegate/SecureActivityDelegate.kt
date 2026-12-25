@@ -1,29 +1,47 @@
 package eu.kanade.tachiyomi.ui.base.delegate
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
+import android.view.inspector.WindowInspector
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
+import eu.kanade.tachiyomi.ui.library.HiddenTab
 import eu.kanade.tachiyomi.ui.security.UnlockActivity
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.isAuthenticationSupported
 import eu.kanade.tachiyomi.util.view.setSecureScreen
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 interface SecureActivityDelegate {
     fun registerSecureActivity(activity: AppCompatActivity)
+
+    /** Tapa a miniatura das apps recentes enquanto esta activity existir, mesmo com a aba Hidden fechada. */
+    fun hideFromRecents()
+
+    fun coverHiddenOnFocusLoss(hasFocus: Boolean)
 
     companion object {
         /**
@@ -82,6 +100,38 @@ class SecureActivityDelegateImpl : SecureActivityDelegate, DefaultLifecycleObser
 
     @Inject private lateinit var securityPreferences: SecurityPreferences
 
+    @Inject private lateinit var hiddenTab: HiddenTab
+
+    private val alwaysHiddenFromRecents = MutableStateFlow(false)
+
+    override fun hideFromRecents() {
+        alwaysHiddenFromRecents.value = true
+    }
+
+    private var isHiddenFromRecents = false
+    private var coverJob: Job? = null
+
+    /**
+     * Nas apps recentes a activity continua RESUMED e o Android mostra a janela ao vivo em vez da miniatura: tapa-se a
+     * janela quando a app perde o foco. Um diálogo ou menu da app também o tira à janela, mas o foco fica na app.
+     */
+    override fun coverHiddenOnFocusLoss(hasFocus: Boolean) {
+        coverJob?.cancel()
+        if (hasFocus) {
+            activity.window.decorView.foreground = null
+            return
+        }
+        if (!isHiddenFromRecents || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        coverJob = activity.lifecycleScope.launch {
+            delay(FOCUS_CHECK_MILLIS)
+            while (activity.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                val appHasFocus = WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() }
+                activity.window.decorView.foreground = if (appHasFocus) null else Color.BLACK.toDrawable()
+                delay(FOCUS_CHECK_MILLIS)
+            }
+        }
+    }
+
     override fun registerSecureActivity(activity: AppCompatActivity) {
         this.activity = activity
         Injekt.get<Context>().appGraph.inject(this)
@@ -97,10 +147,38 @@ class SecureActivityDelegateImpl : SecureActivityDelegate, DefaultLifecycleObser
     }
 
     private fun setSecureScreen() {
+        // A aba fecha ao sair da app: só volta a mostrar a miniatura quando a activity regressa
+        val hiddenFromRecentsFlow = combine(hiddenTab.isOpen, alwaysHiddenFromRecents) { isOpen, always ->
+            isOpen || always
+        }
+            .flowWithLifecycle(activity.lifecycle, Lifecycle.State.RESUMED)
+            .onStart { emit(hiddenTab.isOpen.value) }
+            .onEach { isHiddenFromRecents = it }
+
+        val canHideOnlyRecents = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        if (canHideOnlyRecents) {
+            hiddenFromRecentsFlow
+                .onEach { isHidden ->
+                    activity.setRecentsScreenshotEnabled(!isHidden)
+                    if (isHidden) {
+                        activity.setTaskDescription(
+                            ActivityManager.TaskDescription.Builder().setBackgroundColor(Color.BLACK).build(),
+                        )
+                    }
+                }
+                .launchIn(activity.lifecycleScope)
+        }
+
         val secureScreenFlow = securityPreferences.secureScreen.changes()
         val incognitoModeFlow = preferences.incognitoMode.changes()
-        combine(secureScreenFlow, incognitoModeFlow) { secureScreen, incognitoMode ->
-            secureScreen == SecurityPreferences.SecureScreenMode.ALWAYS ||
+        val needsSecureScreenFlow = if (canHideOnlyRecents) flowOf(false) else hiddenFromRecentsFlow
+        combine(
+            secureScreenFlow,
+            incognitoModeFlow,
+            needsSecureScreenFlow,
+        ) { secureScreen, incognitoMode, needsSecureScreen ->
+            needsSecureScreen ||
+                secureScreen == SecurityPreferences.SecureScreenMode.ALWAYS ||
                 (secureScreen == SecurityPreferences.SecureScreenMode.INCOGNITO && incognitoMode)
         }
             .onEach(activity.window::setSecureScreen)
@@ -121,5 +199,9 @@ class SecureActivityDelegateImpl : SecureActivityDelegate, DefaultLifecycleObser
         } else {
             securityPreferences.useAuthenticator.set(false)
         }
+    }
+
+    private companion object {
+        const val FOCUS_CHECK_MILLIS = 150L
     }
 }

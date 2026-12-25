@@ -215,7 +215,10 @@ class ReaderActivity : BaseActivity() {
             .map { it.manga }
             .distinctUntilChanged()
             .filterNotNull()
-            .onEach { updateViewer() }
+            .onEach {
+                if (viewModel.isHidden) hideFromRecents()
+                updateViewer()
+            }
             .launchIn(lifecycleScope)
 
         viewModel.state

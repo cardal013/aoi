@@ -24,4 +24,9 @@ open class BaseActivity :
         applyAppTheme(this)
         super.onCreate(savedInstanceState)
     }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        coverHiddenOnFocusLoss(hasFocus)
+    }
 }
