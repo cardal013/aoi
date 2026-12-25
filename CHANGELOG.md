@@ -14,6 +14,19 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 Changes made by Aoi on top of Mihon. The Mihon history follows below, unchanged.
 
+## [Aoi v0.45.0] - 2026-12-25
+### Added
+- *Hidden* tab in the library: tap *Plan to Read* five times in a row to open it. Select manga and use *Move to* → *Hidden* to hide them, or choose *Hidden* in the status of the manga
+  - Hidden manga only show in this tab: not in Updates, History, statistics, the calendar, the download queue or notifications
+  - Opening the tab turns on incognito mode. Leaving the app closes the tab and turns incognito mode off again
+  - Your reading progress in hidden manga is saved on this phone only
+
+### Improved
+- Release calendar: weekly manga that sometimes skip a week now show up, and manga that finished or are on a break have their own note
+
+### Changed
+- *Aoi Wrapped* is only in More, in December and January. The button in Statistics is gone
+
 ## [Aoi v0.44.1] - 2026-12-16
 ### Fixed
 - 1Manga.co, MangaHub and MangaFire sometimes didn't load when the app opened and looked as if they weren't installed
