@@ -812,10 +812,7 @@ class LibraryViewModel(
 
     fun updateActiveCategoryIndex(index: Int) {
         activeCategoryIndex.update { index }
-        if (state.value.displayedCategories.getOrNull(index)?.id == HiddenTab.CATEGORY_ID) {
-            hiddenTab.enter()
-            return
-        }
+        if (state.value.displayedCategories.getOrNull(index)?.id == HiddenTab.CATEGORY_ID) return
         // Coerce here rather than reading it back off [state], which is derived asynchronously
         // and would still hold the previous index at this point.
         val lastIndex = state.value.displayedCategories.lastIndex.coerceAtLeast(0)

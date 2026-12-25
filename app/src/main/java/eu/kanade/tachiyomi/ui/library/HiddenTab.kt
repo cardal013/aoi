@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.ui.library
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import eu.kanade.domain.base.BasePreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,15 +13,12 @@ import tachiyomi.domain.manga.model.Manga
  */
 @Inject
 @SingleIn(AppScope::class)
-class HiddenTab(
-    private val preferences: BasePreferences,
-) {
+class HiddenTab {
 
     private val _isOpen = MutableStateFlow(false)
     val isOpen: StateFlow<Boolean> = _isOpen.asStateFlow()
 
     private val tapCounter = TapCounter()
-    private var turnedIncognitoOn = false
 
     fun onPlanToReadTap(now: Long) {
         if (tapCounter.tap(now)) _isOpen.value = true
@@ -32,18 +28,9 @@ class HiddenTab(
         tapCounter.reset()
     }
 
-    fun enter() {
-        if (!_isOpen.value || preferences.incognitoMode.get()) return
-        turnedIncognitoOn = true
-        preferences.incognitoMode.set(true)
-    }
-
     fun close() {
         tapCounter.reset()
         _isOpen.value = false
-        // O incógnito ligado à mão fica como estava
-        if (turnedIncognitoOn) preferences.incognitoMode.set(false)
-        turnedIncognitoOn = false
     }
 
     companion object {
