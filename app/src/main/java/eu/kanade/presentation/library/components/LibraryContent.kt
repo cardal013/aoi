@@ -35,6 +35,7 @@ fun LibraryContent(
     hasActiveFilters: Boolean,
     showPageTabs: Boolean,
     onChangeCurrentPage: (Int) -> Unit,
+    onTabClick: (Category) -> Unit,
     onClickManga: (Long) -> Unit,
     onContinueReadingClicked: ((LibraryManga) -> Unit)?,
     onToggleSelection: (Category, LibraryManga) -> Unit,
@@ -74,6 +75,7 @@ fun LibraryContent(
                 pagerState = pagerState,
                 getItemCountForCategory = getItemCountForCategory,
                 onTabItemClick = {
+                    categories.getOrNull(it)?.let(onTabClick)
                     scope.launch {
                         pagerState.animateScrollToPage(it)
                     }

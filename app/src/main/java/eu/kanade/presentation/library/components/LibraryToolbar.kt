@@ -56,6 +56,8 @@ fun LibraryToolbar(
     onClickInvertSelection: () -> Unit,
     selectionStatus: ReadingStatus?,
     onClickMoveTo: (ReadingStatus) -> Unit,
+    isHiddenSelection: Boolean = false,
+    onClickHide: (() -> Unit)? = null,
     onClickFilter: () -> Unit,
     onClickRefresh: () -> Unit,
     onClickGlobalUpdate: () -> Unit,
@@ -74,6 +76,8 @@ fun LibraryToolbar(
         onClickInvertSelection = onClickInvertSelection,
         selectionStatus = selectionStatus,
         onClickMoveTo = onClickMoveTo,
+        isHiddenSelection = isHiddenSelection,
+        onClickHide = onClickHide,
     )
     else -> LibraryRegularToolbar(
         title = title,
@@ -166,11 +170,18 @@ private fun LibrarySelectionToolbar(
     onClickInvertSelection: () -> Unit,
     selectionStatus: ReadingStatus?,
     onClickMoveTo: (ReadingStatus) -> Unit,
+    isHiddenSelection: Boolean,
+    onClickHide: (() -> Unit)?,
 ) {
     AppBar(
         titleContent = { Text(text = "$selectedCount") },
         actions = {
-            MoveToAction(selectionStatus = selectionStatus, onClickMoveTo = onClickMoveTo)
+            MoveToAction(
+                selectionStatus = selectionStatus,
+                onClickMoveTo = onClickMoveTo,
+                isHiddenSelection = isHiddenSelection,
+                onClickHide = onClickHide,
+            )
             AppBarActions(
                 listOf(
                     AppBar.Action(
@@ -195,6 +206,8 @@ private fun LibrarySelectionToolbar(
 private fun MoveToAction(
     selectionStatus: ReadingStatus?,
     onClickMoveTo: (ReadingStatus) -> Unit,
+    isHiddenSelection: Boolean,
+    onClickHide: (() -> Unit)?,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val title = stringResource(MR.strings.action_move_to)
@@ -221,27 +234,42 @@ private fun MoveToAction(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             ReadingStatus.entries.forEach { status ->
-                DropdownMenuItem(
-                    text = { Text(status.label()) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.Check,
-                            contentDescription = null,
-                            tint = if (status == selectionStatus) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                Color.Transparent
-                            },
-                        )
-                    },
+                MoveToItem(
+                    text = status.label(),
+                    isSelected = status == selectionStatus,
                     onClick = {
                         expanded = false
                         onClickMoveTo(status)
                     },
                 )
             }
+            if (onClickHide != null) {
+                MoveToItem(
+                    text = stringResource(MR.strings.library_hidden),
+                    isSelected = isHiddenSelection,
+                    onClick = {
+                        expanded = false
+                        onClickHide()
+                    },
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun MoveToItem(text: String, isSelected: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        leadingIcon = {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Check,
+                contentDescription = null,
+                tint = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+            )
+        },
+        onClick = onClick,
+    )
 }
 
 @Composable

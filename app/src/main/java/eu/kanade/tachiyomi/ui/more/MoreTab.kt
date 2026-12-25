@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.stateIn
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -179,6 +180,7 @@ class MoreViewModel(
     adminRepository: AdminRepository,
     cloudSync: CloudSync,
     updateErrorStore: UpdateErrorStore,
+    mangaRepository: MangaRepository,
     preferences: BasePreferences,
 ) : ViewModel() {
 
@@ -188,8 +190,10 @@ class MoreViewModel(
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
 
-    val updateErrorCount: StateFlow<Int> = updateErrorStore.errors
-        .map { it.size }
+    val updateErrorCount: StateFlow<Int> = combine(
+        updateErrorStore.errors,
+        mangaRepository.getHiddenMangaIdsAsFlow(),
+    ) { errors, hiddenIds -> errors.count { it.mangaId !in hiddenIds } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
 
     val isAdmin: StateFlow<Boolean> = adminRepository.isAdmin
@@ -206,7 +210,10 @@ class MoreViewModel(
             combine(
                 downloadManager.isDownloaderRunning,
                 downloadManager.queueState,
-            ) { isRunning, downloadQueue -> Pair(isRunning, downloadQueue.size) }
+                mangaRepository.getHiddenMangaIdsAsFlow(),
+            ) { isRunning, downloadQueue, hiddenIds ->
+                Pair(isRunning, downloadQueue.count { it.manga.id !in hiddenIds })
+            }
                 .collectLatest { (isDownloading, downloadQueueSize) ->
                     val pendingDownloadExists = downloadQueueSize != 0
                     _downloadQueueState.value = when {

@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 
 @AssistedInject
@@ -23,6 +24,7 @@ class GlobalSearchViewModel(
     extensionManager: ExtensionManager,
     networkToLocalManga: NetworkToLocalManga,
     getManga: GetManga,
+    mangaRepository: MangaRepository,
     preferences: SourcePreferences,
 ) : SearchViewModel(
     initialState = State(searchQuery = initialQuery),
@@ -31,6 +33,7 @@ class GlobalSearchViewModel(
     extensionManager = extensionManager,
     networkToLocalManga = networkToLocalManga,
     getManga = getManga,
+    mangaRepository = mangaRepository,
     preferences = preferences,
 ) {
 

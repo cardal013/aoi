@@ -16,6 +16,7 @@ import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.model.ReadingStatus
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.source.local.isLocal
 import java.util.concurrent.TimeUnit
 
@@ -30,6 +31,8 @@ class NextChaptersDownloadJob(context: Context, workerParams: WorkerParameters) 
 
     @Inject lateinit var getFavorites: GetFavorites
 
+    @Inject lateinit var mangaRepository: MangaRepository
+
     @Inject lateinit var getNextChapters: GetNextChapters
 
     @Inject lateinit var downloadManager: DownloadManager
@@ -42,8 +45,9 @@ class NextChaptersDownloadJob(context: Context, workerParams: WorkerParameters) 
 
         val chaptersPerManga = downloadPreferences.keepNextChaptersReadyCount.get()
         withIOContext {
+            val hiddenIds = mangaRepository.getHiddenMangaIds()
             getFavorites.await()
-                .filter { it.readingStatus == ReadingStatus.READING && !it.isLocal() }
+                .filter { it.readingStatus == ReadingStatus.READING && !it.isLocal() && it.id !in hiddenIds }
                 .forEach { manga ->
                     val missingChapters = getNextChapters.await(manga.id)
                         .take(chaptersPerManga)

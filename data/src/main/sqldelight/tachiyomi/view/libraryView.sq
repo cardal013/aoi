@@ -38,4 +38,10 @@ WHERE M.favorite = 1;
 
 library:
 SELECT *
-FROM libraryView;
+FROM libraryView
+WHERE _id NOT IN (SELECT manga_id FROM hidden_mangas);
+
+hiddenLibrary:
+SELECT *
+FROM libraryView
+WHERE _id IN (SELECT manga_id FROM hidden_mangas);

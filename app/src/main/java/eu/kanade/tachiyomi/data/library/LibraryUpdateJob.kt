@@ -24,6 +24,7 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import eu.kanade.tachiyomi.ui.library.HiddenTab
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
@@ -66,6 +67,7 @@ import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.categoryId
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.model.SourceNotInstalledException
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
@@ -94,6 +96,8 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
 
     @Inject private lateinit var getManga: GetManga
 
+    @Inject private lateinit var mangaRepository: MangaRepository
+
     @Inject private lateinit var fetchInterval: FetchInterval
 
     @Inject private lateinit var filterChaptersForDownload: FilterChaptersForDownload
@@ -105,6 +109,9 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
     @Inject private lateinit var updateErrorStore: UpdateErrorStore
 
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
+
+    // Atualizam-se como os outros, mas sem aparecerem em notificações, contadores ou erros
+    private var hiddenMangaIds: Set<Long> = emptySet()
 
     override suspend fun doWork(): Result {
         graph.inject(this)
@@ -166,9 +173,12 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
      * @param categoryId the ID of the category to update, or -1 if no category specified.
      */
     private suspend fun addMangaToQueue(categoryId: Long) {
+        val hiddenManga = mangaRepository.getHiddenLibraryManga()
+        hiddenMangaIds = hiddenManga.map { it.manga.id }.toSet()
         val libraryManga = getLibraryManga.await()
 
         val listToUpdate = when {
+            categoryId == HiddenTab.CATEGORY_ID -> hiddenManga
             // Virtual Status Tabs (-101..-104)
             categoryId in -104L..-101L -> {
                 libraryManga.filter { it.manga.readingStatus.categoryId == categoryId }
@@ -182,7 +192,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                 val includedCategories = libraryPreferences.updateCategories.get().map { it.toLong() }
                 val excludedCategories = libraryPreferences.updateCategoriesExclude.get().map { it.toLong() }
 
-                libraryManga.filter {
+                (libraryManga + hiddenManga).filter {
                     val included = includedCategories.isEmpty() || it.categories.intersect(includedCategories).isNotEmpty()
                     val excluded = it.categories.intersect(excludedCategories).isNotEmpty()
                     included && !excluded
@@ -303,10 +313,12 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                                                 hasDownloads.store(true)
                                             }
 
-                                            libraryPreferences.newUpdatesCount.getAndSet { it + newChapters.size }
+                                            if (manga.id !in hiddenMangaIds) {
+                                                libraryPreferences.newUpdatesCount.getAndSet { it + newChapters.size }
 
-                                            // Convert to the manga that contains new chapters
-                                            newUpdates.add(manga to newChapters.toTypedArray())
+                                                // Convert to the manga that contains new chapters
+                                                newUpdates.add(manga to newChapters.toTypedArray())
+                                            }
                                         }
                                     } catch (e: Throwable) {
                                         val errorMessage = when (e) {
@@ -319,7 +331,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                                             )
                                             else -> e.message
                                         }
-                                        failedUpdates.add(manga to errorMessage)
+                                        if (manga.id !in hiddenMangaIds) failedUpdates.add(manga to errorMessage)
                                     }
                                 }
                             }
@@ -333,9 +345,9 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
 
         if (newUpdates.isNotEmpty()) {
             notifier.showUpdateNotifications(newUpdates)
-            if (hasDownloads.load()) {
-                downloadManager.startDownloadsUnlessPaused()
-            }
+        }
+        if (hasDownloads.load()) {
+            downloadManager.startDownloadsUnlessPaused()
         }
 
         val failedAt = System.currentTimeMillis()
@@ -389,7 +401,8 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
     ) = coroutineScope {
         ensureActive()
 
-        updatingManga.add(manga)
+        val isHidden = manga.id in hiddenMangaIds
+        if (!isHidden) updatingManga.add(manga)
         notifier.showProgressNotification(
             updatingManga,
             completed.load(),

@@ -19,6 +19,7 @@ import tachiyomi.domain.chapter.model.toChapterUpdate
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.ReadingStatus
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.InsertTrack
@@ -31,6 +32,7 @@ class MigrateMangaUseCase(
     private val sourceManager: SourceManager,
     private val downloadManager: DownloadManager,
     private val updateManga: UpdateManga,
+    private val mangaRepository: MangaRepository,
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val updateChapter: UpdateChapter,
     private val getCategories: GetCategories,
@@ -132,7 +134,9 @@ class MigrateMangaUseCase(
                 readingStatus = if (replace) current.readingStatus else ReadingStatus.PLAN_TO_READ,
             )
 
+            val isHidden = mangaRepository.isHidden(current.id)
             updateManga.awaitAll(listOfNotNull(currentMangaUpdate, targetMangaUpdate))
+            if (isHidden) mangaRepository.hideManga(listOf(target.id))
         } catch (e: Throwable) {
             if (e is CancellationException) {
                 throw e

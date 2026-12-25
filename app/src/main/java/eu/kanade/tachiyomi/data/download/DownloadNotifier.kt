@@ -15,7 +15,9 @@ import eu.kanade.tachiyomi.util.lang.chop
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notify
+import kotlinx.coroutines.runBlocking
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.i18n.MR
 import java.util.regex.Pattern
 
@@ -28,6 +30,7 @@ import java.util.regex.Pattern
 class DownloadNotifier(
     private val context: Context,
     private val preferences: SecurityPreferences,
+    private val mangaRepository: MangaRepository,
 ) {
 
     private val progressNotificationBuilder by lazy {
@@ -48,6 +51,8 @@ class DownloadNotifier(
      * Status of download. Used for correct notification icon.
      */
     private var isDownloading = false
+
+    private fun isHidden(mangaId: Long): Boolean = runBlocking { mangaRepository.isHidden(mangaId) }
 
     /**
      * Shows a notification from this builder.
@@ -75,6 +80,7 @@ class DownloadNotifier(
     // Pages report their progress from several threads, and they share the builder
     @Synchronized
     fun onProgressChange(download: Download) {
+        val isHidden = isHidden(download.manga.id)
         with(progressNotificationBuilder) {
             if (!isDownloading) {
                 context.cancelNotification(Notifications.ID_DOWNLOAD_CHAPTER_PAUSED)
@@ -89,11 +95,13 @@ class DownloadNotifier(
                     context.stringResource(MR.strings.action_pause),
                     NotificationReceiver.pauseDownloadsPendingBroadcast(context),
                 )
-                addAction(
-                    R.drawable.ic_book_24dp,
-                    context.stringResource(MR.strings.action_show_manga),
-                    NotificationReceiver.openEntryPendingActivity(context, download.manga.id),
-                )
+                if (!isHidden) {
+                    addAction(
+                        R.drawable.ic_book_24dp,
+                        context.stringResource(MR.strings.action_show_manga),
+                        NotificationReceiver.openEntryPendingActivity(context, download.manga.id),
+                    )
+                }
             }
 
             val downloadingProgressText = context.stringResource(
@@ -102,7 +110,7 @@ class DownloadNotifier(
                 download.pages!!.size,
             )
 
-            if (preferences.hideNotificationContent.get()) {
+            if (isHidden || preferences.hideNotificationContent.get()) {
                 setContentTitle(downloadingProgressText)
                 setContentText(null)
             } else {
@@ -211,6 +219,8 @@ class DownloadNotifier(
      * @param mangaId the id of the entry that the error occurred on
      */
     fun onError(error: String? = null, chapter: String? = null, mangaTitle: String? = null, mangaId: Long? = null) {
+        if (mangaId != null && isHidden(mangaId)) return onError(error)
+
         // Create notification
         with(errorNotificationBuilder) {
             setContentTitle(

@@ -41,6 +41,7 @@ import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
+import eu.kanade.tachiyomi.ui.library.HiddenTab
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
@@ -98,6 +99,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     @Inject private lateinit var migrations: Set<Migration>
 
     @Inject private lateinit var cloudSync: CloudSync
+
+    @Inject private lateinit var hiddenTab: HiddenTab
 
     private val disableIncognitoReceiver = DisableIncognitoReceiver()
 
@@ -259,6 +262,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStop(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStopped(this)
+        hiddenTab.close()
     }
 
     override fun getPackageName(): String {

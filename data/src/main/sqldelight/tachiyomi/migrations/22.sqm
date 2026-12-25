@@ -1,0 +1,13 @@
+-- Aoi 0.45.0: aba Hidden da biblioteca. Os mangas escondidos ficam so neste aparelho.
+CREATE TABLE hidden_mangas(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id)
+    ON DELETE CASCADE
+);
+
+CREATE TRIGGER show_manga_on_unfavorite
+AFTER UPDATE OF favorite ON mangas
+WHEN new.favorite = 0
+BEGIN
+  DELETE FROM hidden_mangas WHERE manga_id = new._id;
+END;

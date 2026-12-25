@@ -9,6 +9,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
@@ -122,6 +123,42 @@ class MangaRepositoryImpl(
         return database.libraryViewQueries
             .library(MangaMapper::mapLibraryManga)
             .subscribeToList()
+    }
+
+    override suspend fun getHiddenLibraryManga(): List<LibraryManga> {
+        return database.libraryViewQueries
+            .hiddenLibrary(MangaMapper::mapLibraryManga)
+            .awaitAsList()
+    }
+
+    override fun getHiddenLibraryMangaAsFlow(): Flow<List<LibraryManga>> {
+        return database.libraryViewQueries
+            .hiddenLibrary(MangaMapper::mapLibraryManga)
+            .subscribeToList()
+    }
+
+    override suspend fun getHiddenMangaIds(): Set<Long> {
+        return database.hidden_mangasQueries.hiddenMangaIds().awaitAsList().toSet()
+    }
+
+    override fun getHiddenMangaIdsAsFlow(): Flow<Set<Long>> {
+        return database.hidden_mangasQueries.hiddenMangaIds().subscribeToList().map { it.toSet() }
+    }
+
+    override suspend fun isHidden(mangaId: Long): Boolean {
+        return database.hidden_mangasQueries.isHidden(mangaId).awaitAsOne()
+    }
+
+    override suspend fun hideManga(mangaIds: List<Long>) {
+        mangaIds.chunked(500).forEach { database.hidden_mangasQueries.hide(it) }
+    }
+
+    override suspend fun showManga(mangaIds: List<Long>) {
+        val hiddenIds = getHiddenMangaIds()
+        val idsToShow = mangaIds.filter { it in hiddenIds }
+        if (idsToShow.isEmpty()) return
+        idsToShow.chunked(500).forEach { database.hidden_mangasQueries.show(it) }
+        markCloudDirty(idsToShow)
     }
 
     override fun getFavoritesBySourceId(sourceId: Long): Flow<List<Manga>> {

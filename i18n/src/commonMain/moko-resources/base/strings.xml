@@ -104,6 +104,7 @@
     <string name="reading_status_plan_to_read">Plan to Read</string>
     <string name="reading_status_completed">Completed</string>
     <string name="reading_status_dropped">Dropped</string>
+    <string name="library_hidden">Hidden</string>
     <string name="action_reading_status">Reading status</string>
     <string name="pref_library_group_by">Group by</string>
     <string name="pref_library_group_by_category">Category</string>

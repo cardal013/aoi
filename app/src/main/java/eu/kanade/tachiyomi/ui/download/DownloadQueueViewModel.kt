@@ -21,22 +21,33 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import tachiyomi.domain.manga.repository.MangaRepository
 
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
 class DownloadQueueViewModel(
     private val downloadManager: DownloadManager,
+    mangaRepository: MangaRepository,
 ) : ViewModel() {
 
-    val state: StateFlow<List<DownloadHeaderItem>> = downloadManager.queueState
-        .map { downloads ->
+    private val hiddenMangaIds = mangaRepository.getHiddenMangaIdsAsFlow()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val state: StateFlow<List<DownloadHeaderItem>> = combine(
+        downloadManager.queueState,
+        hiddenMangaIds.filterNotNull(),
+        ::Pair,
+    )
+        .map { (downloads, hiddenIds) ->
             downloads
+                .filter { it.manga.id !in hiddenIds }
                 .groupBy { it.source }
                 .map { entry ->
                     DownloadHeaderItem(entry.key.id, entry.key.name, entry.value.size).apply {
@@ -157,7 +168,9 @@ class DownloadQueueViewModel(
     }
 
     fun reorder(downloads: List<Download>) {
-        downloadManager.reorderQueue(downloads)
+        val hiddenIds = hiddenMangaIds.value.orEmpty()
+        val hiddenDownloads = downloadManager.queueState.value.filter { it.manga.id in hiddenIds }
+        downloadManager.reorderQueue(downloads + hiddenDownloads)
     }
 
     fun cancel(downloads: List<Download>) {

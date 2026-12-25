@@ -124,12 +124,14 @@ JOIN cloud_dirty_mangas D ON D.manga_id = M._id
 WHERE M.favorite = 0
 AND D.modified_at >= :since;
 
+-- O progresso dos mangas escondidos fica no aparelho ate deixarem de estar escondidos
 getFavoriteChaptersModifiedSince:
 SELECT C.*
 FROM chapters C
 JOIN cloud_dirty_chapters D ON D.chapter_id = C._id
 JOIN mangas M ON M._id = C.manga_id
 WHERE M.favorite = 1
+AND M._id NOT IN (SELECT manga_id FROM hidden_mangas)
 AND D.modified_at >= :since;
 
 clearDirtyMangas:

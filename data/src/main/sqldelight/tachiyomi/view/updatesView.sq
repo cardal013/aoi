@@ -29,12 +29,14 @@ getRecentUpdates:
 SELECT *
 FROM updatesView
 WHERE dateUpload > :after
+AND mangaId NOT IN (SELECT manga_id FROM hidden_mangas)
 LIMIT :limit;
 
 getRecentUpdatesWithFilters:
 SELECT *
 FROM updatesView
 WHERE dateUpload > :after
+AND mangaId NOT IN (SELECT manga_id FROM hidden_mangas)
 AND (:read IS NULL OR read = :read)
 -- Started means some progress but not finished, Read means finished chapter, thus:
 AND (
@@ -79,5 +81,6 @@ getUpdatesByReadStatus:
 SELECT *
 FROM updatesView
 WHERE read = :read
+AND mangaId NOT IN (SELECT manga_id FROM hidden_mangas)
 AND dateUpload > :after
 LIMIT :limit;

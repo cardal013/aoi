@@ -102,7 +102,9 @@ class MangaScreen(
             return
         }
 
-        val successState = state as MangaViewModel.State.Success
+        val successState = (state as MangaViewModel.State.Success).let {
+            if (it.isSecretlyInLibrary) it.copy(manga = it.manga.copy(favorite = false)) else it
+        }
         val isHttpSource = remember { successState.source is HttpSource }
 
         LaunchedEffect(successState.manga, viewModel.source) {
@@ -305,6 +307,7 @@ class MangaScreen(
                     initialStatus = dialog.initialStatus,
                     onDismissRequest = onDismissRequest,
                     onConfirmed = viewModel::setReadingStatus,
+                    onHide = viewModel::hideManga.takeIf { successState.isHiddenTabOpen },
                 )
             }
         }

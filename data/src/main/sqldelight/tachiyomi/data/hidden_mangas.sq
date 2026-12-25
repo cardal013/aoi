@@ -1,0 +1,30 @@
+-- Mangas escondidos (aba Hidden da biblioteca). So existe neste aparelho, nao vai para a cloud.
+-- O estado de leitura do manga fica como estava.
+
+CREATE TABLE hidden_mangas(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id)
+    ON DELETE CASCADE
+);
+
+CREATE TRIGGER show_manga_on_unfavorite
+AFTER UPDATE OF favorite ON mangas
+WHEN new.favorite = 0
+BEGIN
+  DELETE FROM hidden_mangas WHERE manga_id = new._id;
+END;
+
+hiddenMangaIds:
+SELECT manga_id
+FROM hidden_mangas;
+
+isHidden:
+SELECT EXISTS(SELECT 1 FROM hidden_mangas WHERE manga_id = :mangaId);
+
+hide:
+INSERT OR IGNORE INTO hidden_mangas(manga_id)
+SELECT _id FROM mangas WHERE _id IN :mangaIds AND favorite = 1;
+
+show:
+DELETE FROM hidden_mangas
+WHERE manga_id IN :mangaIds;

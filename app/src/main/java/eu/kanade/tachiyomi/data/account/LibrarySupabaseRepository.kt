@@ -133,7 +133,7 @@ class LibrarySupabaseRepository(
     }
 
     suspend fun updateChaptersProgress(manga: Manga, chapters: List<Chapter>): Boolean {
-        if (!manga.favorite) return true
+        if (!manga.favorite || mangaRepository.isHidden(manga.id)) return true
         val userId = supabase.auth.currentUserOrNull()?.id ?: return false
         ensureValidSession()
 
@@ -211,8 +211,13 @@ class LibrarySupabaseRepository(
             onProgress(done, total)
         }
 
+        val hiddenIds = mangaRepository.getHiddenMangaIds()
         var chaptersSent = 0
         localMangaList.forEach { manga ->
+            if (manga.id in hiddenIds) {
+                onProgress(++done, total)
+                return@forEach
+            }
             try {
                 val chapters = getChapters.await(manga.id)
                 val (started, unread) = chapters.partition { it.read || it.lastPageRead > 0 }
@@ -585,7 +590,7 @@ class LibrarySupabaseRepository(
 
         // 4. Favoritos locais que já não estão na cloud: só se avisa, quem decide é o utilizador
         val localOnly = if (incremental) {
-            findLocalOnly(mangaRepository.getFavorites(), remoteKeys, pendingMangaIds)
+            findLocalOnly(mangaRepository.getFavorites(), remoteKeys, pendingMangaIds + mangaRepository.getHiddenMangaIds())
         } else {
             emptyList()
         }

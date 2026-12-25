@@ -41,6 +41,7 @@ readAt,
 readDuration
 FROM historyView
 WHERE historyView.readAt > 0
+AND historyView.mangaId NOT IN (SELECT manga_id FROM hidden_mangas)
 AND maxReadAtChapterId = historyView.chapterId
 AND lower(historyView.title) LIKE ('%' || :query || '%')
 ORDER BY readAt DESC;
@@ -60,5 +61,6 @@ readAt,
 readDuration
 FROM historyView
 WHERE historyView.readAt > 0
+AND historyView.mangaId NOT IN (SELECT manga_id FROM hidden_mangas)
 ORDER BY readAt DESC
 LIMIT 1;

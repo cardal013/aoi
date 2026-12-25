@@ -162,9 +162,10 @@ fun SetIntervalDialog(
 
 @Composable
 fun ReadingStatusDialog(
-    initialStatus: ReadingStatus,
+    initialStatus: ReadingStatus?,
     onDismissRequest: () -> Unit,
     onConfirmed: (ReadingStatus) -> Unit,
+    onHide: (() -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -178,31 +179,24 @@ fun ReadingStatusDialog(
                         ReadingStatus.COMPLETED -> stringResource(MR.strings.reading_status_completed)
                         ReadingStatus.DROPPED -> stringResource(MR.strings.reading_status_dropped)
                     }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .selectable(
-                                selected = (status == initialStatus),
-                                onClick = {
-                                    onConfirmed(status)
-                                    onDismissRequest()
-                                },
-                                role = Role.RadioButton,
-                            )
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = (status == initialStatus),
-                            onClick = null,
-                        )
-                        Text(
-                            text = statusName,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 16.dp),
-                        )
-                    }
+                    StatusOption(
+                        text = statusName,
+                        isSelected = status == initialStatus,
+                        onClick = {
+                            onConfirmed(status)
+                            onDismissRequest()
+                        },
+                    )
+                }
+                if (onHide != null) {
+                    StatusOption(
+                        text = stringResource(MR.strings.library_hidden),
+                        isSelected = initialStatus == null,
+                        onClick = {
+                            onHide()
+                            onDismissRequest()
+                        },
+                    )
                 }
             }
         },
@@ -213,4 +207,23 @@ fun ReadingStatusDialog(
             }
         },
     )
+}
+
+@Composable
+private fun StatusOption(text: String, isSelected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .selectable(selected = isSelected, onClick = onClick, role = Role.RadioButton)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = isSelected, onClick = null)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 16.dp),
+        )
+    }
 }

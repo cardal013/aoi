@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.library
 
+import android.os.SystemClock
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFilter
@@ -36,12 +37,15 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import mihon.core.common.utils.mutate
 import mihon.domain.library.model.search.QueryNode
 import mihon.feature.library.matches
@@ -69,6 +73,7 @@ import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.ReadingStatus
 import tachiyomi.domain.manga.model.applyFilter
 import tachiyomi.domain.manga.model.categoryId
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.model.Track
@@ -81,6 +86,8 @@ import kotlin.time.Duration.Companion.seconds
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class LibraryViewModel(
     private val getLibraryManga: GetLibraryManga,
+    private val mangaRepository: MangaRepository,
+    private val hiddenTab: HiddenTab,
     private val getCategories: GetCategories,
     private val getTracksPerManga: GetTracksPerManga,
     private val getNextChapters: GetNextChapters,
@@ -103,6 +110,15 @@ class LibraryViewModel(
     private val selection = MutableStateFlow(emptySet</* Manga */ Long>())
 
     private val dialog = MutableStateFlow<Dialog?>(null)
+
+    init {
+        viewModelScope.launch {
+            hiddenTab.isOpen.drop(1).filter { !it }.collect {
+                clearSelection()
+                closeDialog()
+            }
+        }
+    }
 
     private val activeCategoryIndex = MutableStateFlow(libraryPreferences.lastUsedCategory.get())
 
@@ -136,7 +152,7 @@ class LibraryViewModel(
         combine(
             searchQuery.debounce(0.25.seconds),
             getCategories.subscribe(),
-            getFavoritesFlow(),
+            combine(getFavoritesFlow(), hiddenTab.isOpen, ::Pair),
             ::Triple,
         ),
         combine(
@@ -149,10 +165,11 @@ class LibraryViewModel(
             ),
             ::Triple,
         ),
-    ) { (searchQuery, categories, favorites), (tracksAndFilters, itemPreferences, groupingAndSort) ->
+    ) { (searchQuery, categories, favoritesAndHiddenTab), (tracksAndFilters, itemPreferences, groupingAndSort) ->
+        val (favorites, isHiddenTabOpen) = favoritesAndHiddenTab
         val (tracksMap, trackingFilters) = tracksAndFilters
         val (groupingMode, globalSort) = groupingAndSort
-        val showSystemCategory = favorites.any { it.libraryManga.categories.contains(0) }
+        val showSystemCategory = favorites.any { !it.isHidden && it.libraryManga.categories.contains(0) }
         val filteredFavorites = favorites
             .applyFilters(tracksMap, trackingFilters, itemPreferences)
             .let { libraryItems ->
@@ -173,14 +190,16 @@ class LibraryViewModel(
             loggedInTrackerIds = trackingFilters.keys,
             groupingMode = groupingMode,
             globalSort = globalSort,
+            isHiddenTabOpen = isHiddenTabOpen,
         )
     }
         .distinctUntilChanged()
         .map { data ->
             Library(
                 data = data,
-                groupedFavorites = data.favorites
+                groupedFavorites = data.favorites.filterNot { it.isHidden }
                     .applyGrouping(data.categories, data.showSystemCategory, data.groupingMode, data.globalSort)
+                    .plus(data.hiddenCategory())
                     .applySort(data.favoritesById, data.tracksMap, data.loggedInTrackerIds),
             )
         }
@@ -213,6 +232,17 @@ class LibraryViewModel(
         val showMangaCount: Boolean,
         val showMangaContinueButton: Boolean,
     )
+
+    private fun LibraryData.hiddenCategory(): Map<Category, List</* LibraryItem */ Long>> {
+        if (!isHiddenTabOpen) return emptyMap()
+        val category = Category(
+            id = HiddenTab.CATEGORY_ID,
+            name = "",
+            order = Long.MAX_VALUE,
+            flags = globalSort.flag,
+        )
+        return mapOf(category to favorites.filter { it.isHidden }.map { it.id })
+    }
 
     private data class Library(
         val data: LibraryData,
@@ -432,12 +462,17 @@ class LibraryViewModel(
     }
 
     private fun getFavoritesFlow(): Flow<List<LibraryItem>> {
+        val hiddenManga = hiddenTab.isOpen.flatMapLatest { isOpen ->
+            if (isOpen) mangaRepository.getHiddenLibraryMangaAsFlow() else flowOf(emptyList())
+        }
         return combine(
             getLibraryManga.subscribe(),
+            hiddenManga,
             getLibraryItemPreferencesFlow(),
             downloadCache.changes,
-        ) { libraryManga, preferences, _ ->
-            libraryManga.map { manga ->
+        ) { visibleManga, hiddenManga, preferences, _ ->
+            val hiddenIds = hiddenManga.map { it.id }.toSet()
+            (visibleManga.filter { it.id !in hiddenIds } + hiddenManga).map { manga ->
                 LibraryItem(
                     libraryManga = manga,
                     downloadCount = downloadManager.getDownloadCount(manga.manga),
@@ -467,6 +502,7 @@ class LibraryViewModel(
                             ""
                         },
                     ),
+                    isHidden = manga.id in hiddenIds,
                 )
             }
         }
@@ -592,13 +628,31 @@ class LibraryViewModel(
     }
 
     fun moveSelectionTo(status: ReadingStatus) {
-        val updates = selectedManga
+        val selection = selectedManga
+        val updates = selection
             .filter { it.readingStatus != status }
             .map { MangaUpdate(id = it.id, readingStatus = status) }
         viewModelScope.launchNonCancellable {
             updateManga.awaitAll(updates)
+            mangaRepository.showManga(selection.map { it.id })
         }
         clearSelection()
+    }
+
+    fun hideSelection() {
+        val mangaIds = selectedManga.map { it.id }
+        viewModelScope.launchNonCancellable {
+            mangaRepository.hideManga(mangaIds)
+        }
+        clearSelection()
+    }
+
+    fun onTabClick(category: Category) {
+        if (category.id == ReadingStatus.PLAN_TO_READ.categoryId) {
+            hiddenTab.onPlanToReadTap(SystemClock.elapsedRealtime())
+        } else {
+            hiddenTab.onOtherTabTap()
+        }
     }
 
     /**
@@ -758,6 +812,10 @@ class LibraryViewModel(
 
     fun updateActiveCategoryIndex(index: Int) {
         activeCategoryIndex.update { index }
+        if (state.value.displayedCategories.getOrNull(index)?.id == HiddenTab.CATEGORY_ID) {
+            hiddenTab.enter()
+            return
+        }
         // Coerce here rather than reading it back off [state], which is derived asynchronously
         // and would still hold the previous index at this point.
         val lastIndex = state.value.displayedCategories.lastIndex.coerceAtLeast(0)
@@ -770,7 +828,7 @@ class LibraryViewModel(
             val mangaList = selectedManga
 
             // Hide the default category because it has a different behavior than the ones from db.
-            val categories = state.value.displayedCategories.filter { it.id != 0L }
+            val categories = state.value.displayedCategories.filter { it.id != 0L && it.id != HiddenTab.CATEGORY_ID }
 
             // Get indexes of the common categories to preselect.
             val common = getCommonCategories(mangaList)
@@ -834,6 +892,7 @@ class LibraryViewModel(
         val loggedInTrackerIds: Set<Long> = emptySet(),
         val groupingMode: LibraryGrouping = LibraryGrouping.default,
         val globalSort: LibrarySort = LibrarySort.default,
+        val isHiddenTabOpen: Boolean = false,
     ) {
         val favoritesById by lazy { favorites.associateBy { it.id } }
     }
@@ -861,6 +920,10 @@ class LibraryViewModel(
         )
 
         val activeCategory: Category? = displayedCategories.getOrNull(coercedActiveCategoryIndex)
+
+        val isHiddenTabOpen = libraryData.isHiddenTabOpen
+
+        val isHiddenSelection by lazy { selection.any { libraryData.favoritesById[it]?.isHidden == true } }
 
         val isLibraryEmpty = libraryData.favorites.isEmpty()
 
@@ -893,7 +956,7 @@ class LibraryViewModel(
                 !showMangaCount -> null
                 !showCategoryTabs -> getItemCountForCategory(category)
                 // Whole library count
-                else -> libraryData.favorites.size
+                else -> libraryData.favorites.count { !it.isHidden }
             }
             return LibraryToolbarTitle(title, count)
         }

@@ -88,6 +88,7 @@ import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.source.local.image.LocalCoverManager
 import tachiyomi.source.local.isLocal
@@ -112,6 +113,7 @@ class ReaderViewModel(
     private val trackChapter: TrackChapter,
     private val librarySupabaseRepository: eu.kanade.tachiyomi.data.account.LibrarySupabaseRepository,
     private val getManga: GetManga,
+    private val mangaRepository: MangaRepository,
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val getNextChapters: GetNextChapters,
     private val upsertHistory: UpsertHistory,
@@ -274,6 +276,10 @@ class ReaderViewModel(
     }
 
     private var incognitoMode: Boolean = false
+
+    // Os mangas escondidos guardam o progresso mesmo em incógnito, mas só neste aparelho
+    var isHidden: Boolean = false
+        private set
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileReading.get()
 
     init {
@@ -326,6 +332,7 @@ class ReaderViewModel(
                 val manga = getManga.await(mangaId) ?: error("Requested manga of id $mangaId not found")
                 val source = sourceManager.getOrStub(manga.source)
                 incognitoMode = getIncognitoState.await(manga.source)
+                isHidden = mangaRepository.isHidden(manga.id)
                 mutableState.update { it.copy(manga = manga, source = source) }
                 if (chapterId == -1L) chapterId = initialChapterId
 
@@ -578,7 +585,7 @@ class ReaderViewModel(
         readerChapter.requestedPage = pageIndex
         chapterPageIndex = pageIndex
 
-        if (!incognitoMode && page.status !is Page.State.Error) {
+        if ((!incognitoMode || isHidden) && page.status !is Page.State.Error) {
             readerChapter.chapter.last_page_read = pageIndex
 
             if (readerChapter.pages?.lastIndex == pageIndex) {
@@ -586,7 +593,7 @@ class ReaderViewModel(
             }
 
             val currentUser = supabase.auth.currentUserOrNull()
-            if (currentUser != null) {
+            if (currentUser != null && !isHidden) {
                 viewModelScope.launchIO {
                     librarySupabaseRepository.updateChapterProgress(
                         manga = manga!!,
@@ -640,7 +647,7 @@ class ReaderViewModel(
      */
     suspend fun updateHistory() {
         getCurrentChapter()?.let { readerChapter ->
-            if (incognitoMode) return@let
+            if (incognitoMode || isHidden) return@let
 
             val chapterId = readerChapter.chapter.id!!
             val endTime = Date()
@@ -958,7 +965,7 @@ class ReaderViewModel(
      * will run in a background thread and errors are ignored.
      */
     private fun updateTrackChapterRead(readerChapter: ReaderChapter) {
-        if (incognitoMode) return
+        if (incognitoMode || isHidden) return
         if (!trackPreferences.autoUpdateTrack.get()) return
 
         val manga = manga ?: return

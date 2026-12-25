@@ -413,6 +413,7 @@ private fun MangaScreenSmallImpl(
                             onEditCategory = onEditCategoryClicked,
                             onReadingStatusClicked = onReadingStatusClicked,
                             readingStatus = state.manga.readingStatus,
+                            isHidden = state.isHidden,
                         )
                     }
 
@@ -649,6 +650,7 @@ fun MangaScreenLargeImpl(
                             onEditCategory = onEditCategoryClicked,
                             onReadingStatusClicked = onReadingStatusClicked,
                             readingStatus = state.manga.readingStatus,
+                            isHidden = state.isHidden,
                         )
                         ExpandableMangaDescription(
                             defaultExpandState = true,

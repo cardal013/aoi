@@ -41,6 +41,7 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.ui.library.HiddenTab
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
@@ -53,6 +54,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -121,6 +123,7 @@ class MangaViewModel(
     private val addTracks: AddTracks,
     private val setMangaCategories: SetMangaCategories,
     private val mangaRepository: MangaRepository,
+    private val hiddenTab: HiddenTab,
     private val filterChaptersForDownload: FilterChaptersForDownload,
     private val updateMangaFromRemote: UpdateMangaFromRemote,
     private val sourceManager: SourceManager,
@@ -222,6 +225,13 @@ class MangaViewModel(
         observeDownloads()
 
         viewModelScope.launchIO {
+            mangaRepository.getHiddenMangaIdsAsFlow()
+                .map { mangaId in it }
+                .distinctUntilChanged()
+                .collectLatest { isHidden -> updateSuccessState { it.copy(isHidden = isHidden) } }
+        }
+
+        viewModelScope.launchIO {
             val manga = getMangaAndChapters.awaitManga(mangaId)
             val chapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
                 .toChapterListItems(manga)
@@ -245,6 +255,8 @@ class MangaViewModel(
                     isRefreshingData = needRefreshInfo || needRefreshChapter,
                     dialog = null,
                     hideMissingChapters = libraryPreferences.hideMissingChapters.get(),
+                    isHidden = mangaRepository.isHidden(mangaId),
+                    isHiddenTabOpen = hiddenTab.isOpen.value,
                 )
             }
 
@@ -342,6 +354,7 @@ class MangaViewModel(
         checkDuplicate: Boolean = true,
     ) {
         val state = successState ?: return
+        if (state.isSecretlyInLibrary) return
         viewModelScope.launchIO {
             val manga = state.manga
 
@@ -515,7 +528,12 @@ class MangaViewModel(
                     readingStatus = status,
                 ),
             )
+            mangaRepository.showManga(listOf(manga.id))
         }
+    }
+
+    fun hideManga() {
+        viewModelScope.launchIO { mangaRepository.hideManga(listOf(mangaId)) }
     }
 
     // Manga info - end
@@ -763,6 +781,7 @@ class MangaViewModel(
                 chapters = chapters.toTypedArray(),
             )
 
+            if (successState?.isHidden == true) return@launchIO
             if (!read || successState?.hasLoggedInTrackers == false || autoTrackState == AutoTrackState.NEVER) {
                 return@launchIO
             }
@@ -1113,7 +1132,7 @@ class MangaViewModel(
         data class DuplicateManga(val manga: Manga, val duplicates: List<MangaWithChapterCount>) : Dialog
         data class Migrate(val target: Manga, val current: Manga) : Dialog
         data class SetFetchInterval(val manga: Manga) : Dialog
-        data class ReadingStatus(val initialStatus: tachiyomi.domain.manga.model.ReadingStatus) : Dialog
+        data class ReadingStatus(val initialStatus: tachiyomi.domain.manga.model.ReadingStatus?) : Dialog
         data object RemoveFromLibrary : Dialog
         data object SettingsSheet : Dialog
         data object TrackSheet : Dialog
@@ -1125,8 +1144,9 @@ class MangaViewModel(
     }
 
     fun showReadingStatusDialog() {
-        val manga = successState?.manga ?: return
-        updateSuccessState { it.copy(dialog = Dialog.ReadingStatus(manga.readingStatus)) }
+        updateSuccessState { state ->
+            state.copy(dialog = Dialog.ReadingStatus(state.manga.readingStatus.takeIf { !state.isHidden }))
+        }
     }
 
     fun showDeleteChapterDialog(chapters: List<Chapter>) {
@@ -1175,7 +1195,12 @@ class MangaViewModel(
             val hasPromptedToAddBefore: Boolean = false,
             val hideMissingChapters: Boolean = false,
             val collapsedVolumes: Set<String> = emptySet(),
+            val isHidden: Boolean = false,
+            val isHiddenTabOpen: Boolean = false,
         ) : State {
+            // Aberto pela pesquisa com a aba Hidden fechada: mostra-se como um manga qualquer
+            val isSecretlyInLibrary = isHidden && !isHiddenTabOpen
+
             val processedChapters by lazy {
                 chapters.applyFilters(manga).toList()
             }

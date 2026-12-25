@@ -44,6 +44,22 @@ interface MangaRepository {
 
     fun getLibraryMangaAsFlow(): Flow<List<LibraryManga>>
 
+    /** Mangas da aba Hidden. Não aparecem em [getLibraryManga]. */
+    suspend fun getHiddenLibraryManga(): List<LibraryManga>
+
+    fun getHiddenLibraryMangaAsFlow(): Flow<List<LibraryManga>>
+
+    suspend fun getHiddenMangaIds(): Set<Long>
+
+    fun getHiddenMangaIdsAsFlow(): Flow<Set<Long>>
+
+    suspend fun isHidden(mangaId: Long): Boolean
+
+    suspend fun hideManga(mangaIds: List<Long>)
+
+    /** Deixa de esconder os mangas; o progresso lido enquanto escondidos passa a ir para a cloud. */
+    suspend fun showManga(mangaIds: List<Long>)
+
     fun getFavoritesBySourceId(sourceId: Long): Flow<List<Manga>>
 
     suspend fun getDuplicateLibraryManga(id: Long, title: String): List<MangaWithChapterCount>

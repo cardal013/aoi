@@ -21,6 +21,7 @@ import mihon.domain.source.interactor.UpdateMangaFromRemote
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 
 @Immutable
@@ -45,6 +46,7 @@ enum class UpdateErrorKind { SOURCE_MISSING, BLOCKED, NOT_FOUND, TOO_MANY_REQUES
 class UpdateErrorsViewModel(
     private val updateErrorStore: UpdateErrorStore,
     private val getManga: GetManga,
+    private val mangaRepository: MangaRepository,
     private val sourceManager: SourceManager,
     private val updateMangaFromRemote: UpdateMangaFromRemote,
 ) : ViewModel() {
@@ -79,8 +81,9 @@ class UpdateErrorsViewModel(
 
     private suspend fun group(errors: List<UpdateError>): List<UpdateErrorGroup> {
         val outsideLibrary = mutableSetOf<Long>()
+        val hiddenIds = mangaRepository.getHiddenMangaIds()
         val failed = errors.mapNotNull { error ->
-            val manga = getManga.await(error.mangaId)?.takeIf { it.favorite }
+            val manga = getManga.await(error.mangaId)?.takeIf { it.favorite && it.id !in hiddenIds }
             if (manga == null) {
                 outsideLibrary += error.mangaId
                 return@mapNotNull null

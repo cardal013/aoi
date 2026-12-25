@@ -183,6 +183,7 @@ fun MangaActionRow(
     onEditCategory: (() -> Unit)?,
     onReadingStatusClicked: () -> Unit,
     readingStatus: ReadingStatus,
+    isHidden: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val defaultActionButtonColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
@@ -200,11 +201,12 @@ fun MangaActionRow(
             onLongClick = onEditCategory,
         )
         if (favorite) {
-            val statusName = when (readingStatus) {
-                ReadingStatus.PLAN_TO_READ -> stringResource(MR.strings.reading_status_plan_to_read)
-                ReadingStatus.READING -> stringResource(MR.strings.reading_status_reading)
-                ReadingStatus.COMPLETED -> stringResource(MR.strings.reading_status_completed)
-                ReadingStatus.DROPPED -> stringResource(MR.strings.reading_status_dropped)
+            val statusName = when {
+                isHidden -> stringResource(MR.strings.library_hidden)
+                readingStatus == ReadingStatus.PLAN_TO_READ -> stringResource(MR.strings.reading_status_plan_to_read)
+                readingStatus == ReadingStatus.READING -> stringResource(MR.strings.reading_status_reading)
+                readingStatus == ReadingStatus.COMPLETED -> stringResource(MR.strings.reading_status_completed)
+                else -> stringResource(MR.strings.reading_status_dropped)
             }
             MangaActionButton(
                 title = statusName,

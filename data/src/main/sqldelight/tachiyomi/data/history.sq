@@ -72,4 +72,10 @@ WHERE chapter_id = :chapterId;
 
 getReadDuration:
 SELECT coalesce(sum(time_read), 0)
-FROM history;
+FROM history
+WHERE chapter_id NOT IN (
+    SELECT C._id
+    FROM chapters C
+    JOIN hidden_mangas H
+    ON H.manga_id = C.manga_id
+);

@@ -88,6 +88,7 @@ import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.deeplink.DeepLinkScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.library.HiddenTab
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
@@ -148,6 +149,8 @@ class MainActivity : BaseActivity() {
     @Inject private lateinit var extensionManager: ExtensionManager
 
     @Inject private lateinit var sourcePreferences: SourcePreferences
+
+    @Inject private lateinit var hiddenTab: HiddenTab
 
     // To be checked by splash screen. If true then splash screen will be removed.
     var ready = false
@@ -280,6 +283,13 @@ class MainActivity : BaseActivity() {
                 }
             }
         }
+
+        // A página de um manga escondido não pode ficar aberta depois de a aba fechar
+        hiddenTab.isOpen
+            .drop(1)
+            .filter { !it }
+            .onEach { navigator?.popUntilRoot() }
+            .launchIn(lifecycleScope)
 
         val startTime = System.currentTimeMillis()
         splashScreen?.setKeepOnScreenCondition {

@@ -406,9 +406,11 @@ object SettingsDataScreen : SearchableSettings {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val getFavorites = remember { context.appGraph.getFavorites }
+        val mangaRepository = remember { context.appGraph.mangaRepository }
         var favorites by remember { mutableStateOf<List<Manga>>(emptyList()) }
         LaunchedEffect(Unit) {
-            favorites = getFavorites.await()
+            val hiddenIds = mangaRepository.getHiddenMangaIds()
+            favorites = getFavorites.await().filter { it.id !in hiddenIds }
         }
 
         val saveFileLauncher = rememberLauncherForActivityResult(

@@ -124,8 +124,11 @@ data object LibraryTab : Tab {
                     onClickUnselectAll = viewModel::clearSelection,
                     onClickSelectAll = viewModel::selectAll,
                     onClickInvertSelection = viewModel::invertSelection,
-                    selectionStatus = state.selectedManga.map { it.readingStatus }.distinct().singleOrNull(),
+                    selectionStatus = state.selectedManga.map { it.readingStatus }.distinct().singleOrNull()
+                        .takeIf { !state.isHiddenSelection },
                     onClickMoveTo = viewModel::moveSelectionTo,
+                    isHiddenSelection = state.isHiddenSelection,
+                    onClickHide = viewModel::hideSelection.takeIf { state.isHiddenTabOpen },
                     onClickFilter = viewModel::showSettingsDialog,
                     onClickRefresh = { onClickRefresh(state.activeCategory) },
                     onClickGlobalUpdate = { onClickRefresh(null) },
@@ -177,6 +180,7 @@ data object LibraryTab : Tab {
                     hasActiveFilters = state.hasActiveFilters,
                     showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
                     onChangeCurrentPage = viewModel::updateActiveCategoryIndex,
+                    onTabClick = viewModel::onTabClick,
                     onClickManga = { navigator.push(MangaScreen(it)) },
                     onContinueReadingClicked = { it: LibraryManga ->
                         scope.launchIO {

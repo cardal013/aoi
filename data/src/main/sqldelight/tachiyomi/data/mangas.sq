@@ -120,13 +120,15 @@ source,
 count(*)
 FROM mangas
 WHERE favorite = 1
+AND _id NOT IN (SELECT manga_id FROM hidden_mangas)
 GROUP BY source;
 
 getFavoriteBySourceId:
 SELECT *
 FROM mangas
 WHERE favorite = 1
-AND source = :sourceId;
+AND source = :sourceId
+AND _id NOT IN (SELECT manga_id FROM hidden_mangas);
 
 getDuplicateLibraryManga:
 WITH
@@ -146,6 +148,7 @@ duplicates AS (
     ON D.manga_id = _id
     WHERE favorite = 1
     AND _id != :id
+    AND _id NOT IN (SELECT manga_id FROM hidden_mangas)
     AND (lower(title) LIKE '%' || lower(:title) || '%' OR D.manga_id IS NOT NULL)
 ),
 chapter_counts AS (
@@ -173,6 +176,7 @@ SELECT *
 FROM mangas
 WHERE next_update >= :startOfDay
 AND favorite = 1
+AND _id NOT IN (SELECT manga_id FROM hidden_mangas)
 AND status IN :statuses
 AND (
     -- includedEmpty being true expresses "don't care" state and bypasses the membership filter
