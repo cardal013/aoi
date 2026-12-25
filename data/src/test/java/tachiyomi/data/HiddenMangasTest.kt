@@ -84,6 +84,43 @@ class HiddenMangasTest {
         library.last().reading_status shouldBe 4L
     }
 
+    @Test
+    fun `esconder marca o manga para enviar para a cloud`() = runBlocking<Unit> {
+        exec("DELETE FROM cloud_dirty_mangas")
+
+        db.hidden_mangasQueries.hide(listOf(HIDDEN))
+        db.cloud_syncQueries.getFavoritesModifiedSince(0).awaitAsList() shouldBe emptyList()
+
+        db.hidden_mangasQueries.hide(listOf(VISIBLE))
+        db.cloud_syncQueries.getFavoritesModifiedSince(0).awaitAsList().map { it._id } shouldBe listOf(VISIBLE)
+    }
+
+    @Test
+    fun `esconder um manga que já estava por enviar renova a marca`() = runBlocking<Unit> {
+        exec("UPDATE cloud_dirty_mangas SET modified_at = 1")
+
+        db.hidden_mangasQueries.hide(listOf(VISIBLE))
+
+        db.cloud_syncQueries.getFavoritesModifiedSince(1000).awaitAsList().map { it._id } shouldBe listOf(VISIBLE)
+    }
+
+    @Test
+    fun `a migração envia os que já estavam escondidos`() = runBlocking<Unit> {
+        exec("DROP TRIGGER cloud_dirty_mangas_on_hide")
+        exec("DELETE FROM cloud_dirty_mangas")
+
+        Database.Schema.migrate(driver, 23, 24).await()
+
+        db.cloud_syncQueries.getFavoritesModifiedSince(0).awaitAsList().map { it._id } shouldBe listOf(HIDDEN)
+    }
+
+    @Test
+    fun `apagar um manga escondido da base de dados não falha`() = runBlocking<Unit> {
+        exec("DELETE FROM mangas WHERE _id = $HIDDEN")
+
+        db.hidden_mangasQueries.hiddenMangaIds().awaitAsList() shouldBe emptyList()
+    }
+
     private fun insertReadManga(id: Long) {
         exec(
             "INSERT INTO mangas(_id, source, url, title, status, favorite, initialized, viewer, chapter_flags, " +

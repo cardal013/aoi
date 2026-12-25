@@ -265,6 +265,12 @@ class LibraryPreferences(
         false,
     )
 
+    // Já leu da cloud quais os mangas escondidos (as versões até à 0.45 ignoravam a marca)
+    fun cloudHiddenRead(userId: String): Preference<Boolean> = preferenceStore.getBoolean(
+        "cloud_hidden_read_$userId",
+        false,
+    )
+
     // Já enviou a biblioteca toda com os links (web_url) e todos os capítulos, para o site
     // (v2: na 0.34.0 marcava-se mesmo com extensões por instalar, sem links)
     fun cloudWebUrlsSent(userId: String): Preference<Boolean> = preferenceStore.getBoolean(

@@ -35,6 +35,9 @@ internal fun mergeChapterProgress(
     return if (read == localRead && page == localPage) null else read to page
 }
 
+/** O que fazer à marca de escondido local: true = esconder, false = mostrar, null = fica como está. */
+internal fun hiddenChange(local: Boolean, remote: Boolean?): Boolean? = remote.takeIf { it != local }
+
 /** Favoritos locais que já não estão na cloud e não têm alterações por enviar. */
 internal fun findLocalOnly(
     localFavorites: List<Manga>,

@@ -1,4 +1,4 @@
--- Mangas escondidos (aba Hidden da biblioteca). So existe neste aparelho, nao vai para a cloud.
+-- Mangas escondidos (aba Hidden da biblioteca). A marca vai para a cloud (user_library.is_hidden).
 -- O estado de leitura do manga fica como estava.
 
 CREATE TABLE hidden_mangas(
@@ -12,6 +12,16 @@ AFTER UPDATE OF favorite ON mangas
 WHEN new.favorite = 0
 BEGIN
   DELETE FROM hidden_mangas WHERE manga_id = new._id;
+END;
+
+-- Mostrar outra vez marca o manga em MangaRepository.showManga, com os capitulos.
+-- O DELETE e preciso: o OR IGNORE do hide passa para dentro do trigger e a marca antiga ficava.
+CREATE TRIGGER cloud_dirty_mangas_on_hide
+AFTER INSERT ON hidden_mangas
+BEGIN
+  DELETE FROM cloud_dirty_mangas WHERE manga_id = new.manga_id;
+  INSERT INTO cloud_dirty_mangas(manga_id, modified_at)
+  VALUES (new.manga_id, CAST(strftime('%s', 'now') AS INTEGER) * 1000 + CAST(substr(strftime('%f', 'now'), 4) AS INTEGER));
 END;
 
 hiddenMangaIds:

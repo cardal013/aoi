@@ -374,6 +374,7 @@ class LibrarySupabaseRepository(
 
     private suspend fun uploadMangaBatch(userId: String, mangas: List<Manga>) {
         val now = Instant.now().toString()
+        val hiddenIds = mangaRepository.getHiddenMangaIds()
         withRetry {
             supabase.postgrest["extensions"].upsert(
                 mangas.distinctBy { it.source }.map {
@@ -416,6 +417,7 @@ class LibrarySupabaseRepository(
                     sourceId = sourceRemoteId(it.source, it.url),
                     addedAt = now,
                     viewerFlags = it.viewerFlags.toInt().takeIf { flags -> flags != 0 },
+                    isHidden = it.id in hiddenIds,
                 )
             }.partition { it.viewerFlags != null }.toList().filter { it.isNotEmpty() }.forEach { rows ->
                 supabase.postgrest["user_library"].upsert(rows)
@@ -482,6 +484,8 @@ class LibrarySupabaseRepository(
      *   para o utilizador decidir.
      * - [fullProgress]: lê todo o progresso da cloud (não só o que mudou) e junta-o sem nunca recuar.
      *   Serve para recuperar o progresso que as versões até à 0.20.9 deitavam fora.
+     * - [fullLibrary]: lê a biblioteca toda da cloud (não só o que mudou), com as regras do incremental.
+     *   Serve para apanhar os mangas escondidos noutro aparelho, que as versões até à 0.45 ignoravam.
      * O progresso de capítulos que ainda não existem no aparelho fica guardado e aplica-se quando chegarem da fonte.
      */
     suspend fun reconcileCloudToLocal(
@@ -490,6 +494,7 @@ class LibrarySupabaseRepository(
         pendingSince: Long,
         updateChapter: UpdateChapter,
         fullProgress: Boolean = false,
+        fullLibrary: Boolean = false,
         onProgress: (current: Int, total: Int) -> Unit = { _, _ -> },
         onMangaFailed: (mangaTitle: String) -> Unit = {},
     ): SyncResult {
@@ -539,7 +544,7 @@ class LibrarySupabaseRepository(
         val progressList: List<ChapterProgressRemote>
         val chapterMetadataMap = mutableMapOf<String, ChapterRemote>()
         try {
-            remoteItems = fetchRemoteLibrary(userId, updatedSince).map { it.toItem() }
+            remoteItems = fetchRemoteLibrary(userId, updatedSince.takeUnless { fullLibrary }).map { it.toItem() }
             remoteKeys = if (incremental) {
                 fetchRemoteLibraryKeys(userId)
             } else {
@@ -670,10 +675,19 @@ class LibrarySupabaseRepository(
         val viewerFlags = remote.viewerFlags?.toLong()?.takeIf { it != 0L }
         if (local != null) {
             val sameViewer = viewerFlags == null || local.viewerFlags == viewerFlags
-            if (local.favorite && local.readingStatus == status && sameViewer) return null
-            mangaRepository.update(
-                MangaUpdate(id = local.id, favorite = true, readingStatus = status, viewerFlags = viewerFlags),
-            )
+            val hiddenChange = hiddenChange(local = mangaRepository.isHidden(local.id), remote = remote.isHidden)
+            val sameManga = local.favorite && local.readingStatus == status && sameViewer
+            if (sameManga && hiddenChange == null) return null
+            if (!sameManga) {
+                mangaRepository.update(
+                    MangaUpdate(id = local.id, favorite = true, readingStatus = status, viewerFlags = viewerFlags),
+                )
+            }
+            when (hiddenChange) {
+                true -> mangaRepository.hideManga(listOf(local.id))
+                false -> mangaRepository.showManga(listOf(local.id))
+                null -> Unit
+            }
             return local.id
         }
         val newManga = Manga.create().copy(
@@ -686,7 +700,9 @@ class LibrarySupabaseRepository(
             viewerFlags = viewerFlags ?: 0L,
             initialized = false,
         )
-        return mangaRepository.insertNetworkManga(listOf(newManga)).firstOrNull()?.id
+        val id = mangaRepository.insertNetworkManga(listOf(newManga)).firstOrNull()?.id
+        if (id != null && remote.isHidden == true) mangaRepository.hideManga(listOf(id))
+        return id
     }
 
     private fun UserLibraryEntryRemote.toItem() = UserLibraryItem(
@@ -696,6 +712,7 @@ class LibrarySupabaseRepository(
         sourceId = source.extensionId.toLongOrNull() ?: -1L,
         mangaUrl = source.sourceMangaId,
         viewerFlags = viewerFlags,
+        isHidden = isHidden,
     )
 
     private suspend fun fetchRemoteLibrary(userId: String, updatedSince: String?): List<UserLibraryEntryRemote> {
@@ -825,6 +842,7 @@ internal data class UserLibraryItem(
     val sourceId: Long,
     val mangaUrl: String,
     val viewerFlags: Int? = null,
+    val isHidden: Boolean? = null,
 )
 
 // --- Modelos remotos (esquema do Supabase, ver supabase/schema.sql) ---
@@ -840,6 +858,7 @@ data class UserLibraryEntrySimple(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("viewer_flags") val viewerFlags: Int? = null,
+    @SerialName("is_hidden") val isHidden: Boolean,
 )
 
 @Serializable
@@ -877,6 +896,7 @@ data class UserLibraryEntryRemote(
     @SerialName("last_read_at") val lastReadAt: String? = null,
     @SerialName("added_at") val addedAt: String? = null,
     @SerialName("viewer_flags") val viewerFlags: Int? = null,
+    @SerialName("is_hidden") val isHidden: Boolean? = null,
 
     // Joins
     val manga: MangaRemote,

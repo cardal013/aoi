@@ -18,6 +18,15 @@ class CloudSyncRulesTest {
     }
 
     @Test
+    fun `a marca de escondido da cloud só muda o que é diferente`() {
+        hiddenChange(local = false, remote = true) shouldBe true
+        hiddenChange(local = true, remote = false) shouldBe false
+        hiddenChange(local = true, remote = true) shouldBe null
+        // Nenhum aparelho com a 0.46 a enviou ainda: não mostrar o que já estava escondido aqui
+        hiddenChange(local = true, remote = null) shouldBe null
+    }
+
+    @Test
     fun `import completo nunca recua o progresso local`() {
         // Lido localmente, não lido na cloud: fica lido
         full(local = true to 0, remote = false to 0) shouldBe null

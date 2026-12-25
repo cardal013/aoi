@@ -66,6 +66,7 @@ Unique `(manga_source_id, source_chapter_id)`.
 | last_chapter_id | uuid (FK chapters) |
 | last_page | integer |
 | updated_at | timestamptz not null default now() (trigger `user_library_set_updated_at`) |
+| is_hidden | boolean (aba Hidden da app; null = a app ainda não disse) |
 
 ### user_chapter_progress
 | Coluna | Tipo |

@@ -14,6 +14,15 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 Changes made by Aoi on top of Mihon. The Mihon history follows below, unchanged.
 
+## [Aoi v0.46.0] - 2026-12-25
+### Added
+- *Hidden* is now saved in your account: hide a manga on one phone and it's hidden on your other phones too
+  - Manga you had already hidden are sent the next time the app syncs
+  - Your reading progress in hidden manga is still saved on this phone only
+
+### Changed
+- Hidden manga no longer show on the website
+
 ## [Aoi v0.45.1] - 2026-12-25
 ### Changed
 - Opening the *Hidden* tab no longer turns on incognito mode. Hidden manga still stay out of History, the cloud and trackers

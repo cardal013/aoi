@@ -1,0 +1,12 @@
+-- Aoi 0.46.0: esconder um manga marca-o para enviar para a cloud. Os que ja estavam escondidos vao no proximo sync.
+CREATE TRIGGER cloud_dirty_mangas_on_hide
+AFTER INSERT ON hidden_mangas
+BEGIN
+  DELETE FROM cloud_dirty_mangas WHERE manga_id = new.manga_id;
+  INSERT INTO cloud_dirty_mangas(manga_id, modified_at)
+  VALUES (new.manga_id, CAST(strftime('%s', 'now') AS INTEGER) * 1000 + CAST(substr(strftime('%f', 'now'), 4) AS INTEGER));
+END;
+
+INSERT OR REPLACE INTO cloud_dirty_mangas(manga_id, modified_at)
+SELECT manga_id, CAST(strftime('%s', 'now') AS INTEGER) * 1000 + CAST(substr(strftime('%f', 'now'), 4) AS INTEGER)
+FROM hidden_mangas;

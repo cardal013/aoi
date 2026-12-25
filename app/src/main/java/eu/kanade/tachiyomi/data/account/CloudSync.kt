@@ -180,15 +180,19 @@ class CloudSync(
             val since = if (firstSync) 0L else downloadMarker.get()
             // Uma vez por utilizador: volta a ler todo o progresso, que as versões antigas perdiam
             val progressRecovered = libraryPreferences.cloudProgressRecovered(userId)
+            // Uma vez por utilizador (0.46.0): volta a ler a biblioteca toda, para saber o que está escondido
+            val hiddenRead = libraryPreferences.cloudHiddenRead(userId)
             val result = repo.reconcileCloudToLocal(
                 userId = userId,
                 since = since,
                 pendingSince = uploadMarker.get(),
                 updateChapter = updateChapter,
                 fullProgress = !firstSync && !progressRecovered.get(),
+                fullLibrary = !hiddenRead.get(),
                 onProgress = onProgress,
             )
             if (result.ok) progressRecovered.set(true)
+            if (result.ok) hiddenRead.set(true)
             if (result.ok) downloadMarker.set(start) else ok = false
             showLocalOnly(result.localOnly)
         }

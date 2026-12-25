@@ -1842,7 +1842,8 @@ footer{ border-top:1px solid var(--border); padding:56px 0 40px; }
     const { data, error } = await supabase
       .from('user_library')
       .select('*, manga(*), manga_sources(id, web_url, extensions(name))')
-      .eq('user_id', currentUser.id);
+      .eq('user_id', currentUser.id)
+      .not('is_hidden', 'is', true);
 
     if (error) { console.error(error); return; }
     // Por ler e próximo capítulo de cada manga (função library_reading_state); sem ela fica sem número nem ▶
@@ -4430,9 +4431,10 @@ footer{ border-top:1px solid var(--border); padding:56px 0 40px; }
   };
   async function loadLinkedMalIds(){
     try {
-      const rows = await fetchAllRows(() => supabase.from('user_manga_mal').select('mal_id')
+      const rows = await fetchAllRows(() => supabase.from('user_manga_mal').select('manga_id, mal_id')
         .eq('user_id', currentUser.id).eq('link_state', 'LINKED').order('manga_id'));
-      linkedMalIds = new Set(rows.map(r => r.mal_id));
+      const inLibrary = new Set(state.library.map(m => m.mangaId));
+      linkedMalIds = new Set(rows.filter(r => inLibrary.has(r.manga_id)).map(r => r.mal_id));
     } catch (err) { console.error('user_manga_mal', err); }
   }
   function renderMangaAddBar(){
@@ -4681,6 +4683,9 @@ footer{ border-top:1px solid var(--border); padding:56px 0 40px; }
         const inLibrary = new Set(state.library.map(m => m.mangaId));
         malManga.attention = links.filter(l => inLibrary.has(l.manga_id) && ['CONFIRM', 'NOT_FOUND'].includes(l.link_state));
         const linked = new Set(links.filter(l => l.link_state === 'LINKED').map(l => l.mal_id));
+        const shown = new Set(links.filter(l => inLibrary.has(l.manga_id)).map(l => l.mal_id));
+        const preview = malManga.settings.preview;
+        if (preview && preview.changes) preview.changes = preview.changes.filter(c => shown.has(c.mal_id));
         const adding = new Set(state.pending.map(r => r.mal_id));
         malManga.onMalOnly = malList.filter(m => !linked.has(m.mal_id) && !adding.has(m.mal_id));
       } catch (err) { console.error('mal manga', err); }
